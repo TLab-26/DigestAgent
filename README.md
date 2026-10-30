@@ -8,6 +8,4 @@
 
 [Схема базы данных](docs/design/database-schema.md)
 
-[Вопросы заказчику](docs/in_progress/open-questions.md)
-
 [Исходное задание](docs/overall-task.md)
