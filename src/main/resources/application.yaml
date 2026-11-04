@@ -24,7 +24,11 @@ spring:
 
   ai:
     openai:
+      base-url: ${OPENAI_BASE_URL:https://openrouter.ai/api/v1}
       api-key: ${OPENAI_API_KEY:demo_key}
+      chat:
+        options:
+          model: ${OPENAI_MODEL:meta-llama/llama-3.3-70b-instruct:free}
     vectorstore:
       pgvector:
         initialize-schema: false
