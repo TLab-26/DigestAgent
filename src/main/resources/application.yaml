@@ -28,7 +28,7 @@ spring:
       api-key: ${OPENAI_API_KEY:demo_key}
       chat:
         options:
-          model: ${OPENAI_MODEL:meta-llama/llama-3.3-70b-instruct:free}
+          model: ${OPENAI_MODEL:deepseek/deepseek-v4.1-flash-1017}
     vectorstore:
       pgvector:
         initialize-schema: false
