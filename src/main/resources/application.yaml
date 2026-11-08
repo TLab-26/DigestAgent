@@ -1,6 +1,8 @@
 spring:
   application:
     name: digest-agent
+  config:
+    import: "optional:file:.env[.properties]"
 
   # ПРи реализации в Web, а не консоли убрать
   main:
