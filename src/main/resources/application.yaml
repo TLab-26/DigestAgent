@@ -2,6 +2,10 @@ spring:
   application:
     name: digest-agent
 
+  # ПРи реализации в Web, а не консоли убрать
+  main:
+    web-application-type: none
+
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/digest_db}
     username: ${SPRING_DATASOURCE_USERNAME:postgres}
@@ -33,6 +37,12 @@ spring:
       pgvector:
         initialize-schema: false
 
-server:
-  port: ${SERVER_PORT:8080}
-  shutdown: graceful
+#Для запуска ConsoleChatRunner
+openrouter:
+  runner:
+    enabled: false
+
+# Флаг для консольного чата (ConsoleChatRunner)
+console:
+  chat:
+    enabled: true
