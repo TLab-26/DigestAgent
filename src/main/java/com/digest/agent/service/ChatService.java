@@ -4,21 +4,15 @@ import com.digest.agent.domain.entity.ChatMessage;
 import com.digest.agent.domain.entity.ChatSession;
 import com.digest.agent.domain.entity.User;
 import com.digest.agent.domain.enums.MessageRole;
+import com.digest.agent.harness.AgentHarnessService;
 import com.digest.agent.repository.ChatMessageRepository;
 import com.digest.agent.repository.ChatSessionRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.messages.AssistantMessage;
-import org.springframework.ai.chat.messages.Message;
-import org.springframework.ai.chat.messages.SystemMessage;
-import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 @Slf4j
@@ -29,7 +23,8 @@ public class ChatService {
     private final ChatSessionRepository sessionRepository;
     private final ChatMessageRepository messageRepository;
     private final UserService userService;
-    private final ChatClient chatClient;
+    private final AgentHarnessService agentHarnessService;
+    private final TransactionOperations transactionOperations;
 
     @Transactional(readOnly = true)
     public List<ChatSession> getSessions() {
@@ -59,64 +54,27 @@ public class ChatService {
         return messageRepository.findBySessionIdOrderByCreatedAtAsc(sessionId);
     }
 
-    @Transactional
     public ChatMessage sendMessage(Long sessionId, String content) {
         if (content == null || content.isBlank()) {
             throw new IllegalArgumentException("Сообщение не может быть пустым");
         }
-        ChatSession session = getSession(sessionId);
 
-        // Сохранение сообщения пользователя
-        messageRepository.save(ChatMessage.builder()
-                .session(session)
-                .role(MessageRole.user)
-                .content(content.trim())
-                .build());
+        // Сохраняем сообщение пользователя в короткой транзакции до обращения к LLM
+        transactionOperations.executeWithoutResult(status -> {
+            ChatSession session = sessionRepository.findById(sessionId)
+                    .orElseThrow(() -> new IllegalArgumentException("Сессия не найдена: " + sessionId));
+            messageRepository.save(ChatMessage.builder()
+                    .session(session)
+                    .role(MessageRole.user)
+                    .content(content.trim())
+                    .build());
+        });
 
-        // Последние 20 сообщений с текущим в хронологическом порядке
-        List<ChatMessage> last = messageRepository.findTop20BySessionIdOrderByCreatedAtDesc(sessionId);
-        Collections.reverse(last);
-
-        List<Message> aiMessages = new ArrayList<>();
-        for (ChatMessage m : last) {
-            Message am = toAiMessage(m);
-            if (am != null) aiMessages.add(am);
-        }
-
-        // Вызов модели
-        log.info("Сессия {}: отправка {} сообщений в модель", sessionId, aiMessages.size());
-        String response;
         try {
-            response = chatClient.prompt()
-                    .messages(aiMessages)
-                    .call()
-                    .content();
+            return agentHarnessService.runChatTurn(sessionId);
         } catch (Exception e) {
-            log.error("Ошибка вызова модели: {}", e.getMessage(), e);
+            log.error("Ошибка вызова Agent Harness для сессии {}: {}", sessionId, e.getMessage(), e);
             throw new RuntimeException("Не удалось получить ответ: " + e.getMessage(), e);
         }
-        if (response == null || response.isBlank()) response = "(пустой ответ модели)";
-
-        // Сохранение сообщения модели
-        ChatMessage assistantMsg = messageRepository.save(ChatMessage.builder()
-                .session(session)
-                .role(MessageRole.assistant)
-                .content(response)
-                .build());
-
-        session.setUpdatedAt(Instant.now());
-        sessionRepository.save(session);
-
-        return assistantMsg;
-    }
-
-    private Message toAiMessage(ChatMessage m) {
-        if (m.getContent() == null || m.getContent().isBlank()) return null;
-        return switch (m.getRole()) {
-            case user -> new UserMessage(m.getContent());
-            case assistant -> new AssistantMessage(m.getContent());
-            case system -> new SystemMessage(m.getContent());
-            case tool -> null;
-        };
     }
 }

@@ -1,0 +1,53 @@
+package com.digest.agent.harness.tool;
+
+import com.digest.agent.domain.entity.McpServer;
+import com.digest.agent.repository.McpServerRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.ai.chat.model.ToolContext;
+import org.springframework.ai.tool.annotation.Tool;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+
+/**
+ * Внутренние инструменты Agent Harness, доступные модели через Spring AI {@code @Tool}.
+ */
+@Component
+@RequiredArgsConstructor
+public class DigestAgentTools {
+
+    public static final String CTX_USER_ID = "userId";
+    public static final String CTX_TIMEZONE = "timezone";
+
+    private final McpServerRepository mcpServerRepository;
+
+    @Tool(name = "list_mcp_servers",
+          description = "Возвращает список подключённых пользователем MCP-серверов источников данных и их статусы")
+    public String listMcpServers(ToolContext toolContext) {
+        Long userId = requireUserId(toolContext);
+        List<McpServer> servers = mcpServerRepository.findByUserIdOrderByCreatedAtAsc(userId);
+        if (servers.isEmpty()) {
+            return "Подключённых MCP-серверов пока нет.";
+        }
+        StringBuilder sb = new StringBuilder("Подключённые MCP-серверы:\n");
+        for (McpServer server : servers) {
+            sb.append("- [id=").append(server.getId()).append("] ")
+                    .append(server.getName())
+                    .append(" (").append(server.getUrl()).append(") — статус: ")
+                    .append(server.getStatus())
+                    .append('\n');
+        }
+        return sb.toString();
+    }
+
+    private Long requireUserId(ToolContext toolContext) {
+        if (toolContext == null || !toolContext.getContext().containsKey(CTX_USER_ID)) {
+            throw new IllegalStateException("В ToolContext отсутствует userId");
+        }
+        Object raw = toolContext.getContext().get(CTX_USER_ID);
+        if (raw instanceof Number number) {
+            return number.longValue();
+        }
+        throw new IllegalStateException("Некорректный тип userId в ToolContext: " + raw);
+    }
+}
