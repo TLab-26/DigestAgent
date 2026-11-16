@@ -28,6 +28,12 @@ public class ChatSession {
     @Column(name = "title", nullable = false, length = 255)
     private String title = "Новый диалог";
 
+    @Column(name = "summary", columnDefinition = "text")
+    private String summary;
+
+    @Column(name = "summary_until_message_id")
+    private Long summaryUntilMessageId;
+
     @Builder.Default
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();

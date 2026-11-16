@@ -23,6 +23,9 @@ public class User {
     @Column(name = "username", nullable = false, unique = true, length = 100)
     private String username;
 
+    @Column(name = "profile_summary", columnDefinition = "text")
+    private String profileSummary;
+
     @Builder.Default
     @Column(name = "timezone", nullable = false, length = 64)
     private String timezone = "Europe/Moscow";

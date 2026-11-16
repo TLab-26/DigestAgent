@@ -78,7 +78,7 @@ public class AgentHarnessService {
         TurnSnapshot snapshot = loadTurnSnapshot(sessionId);
 
         List<Message> messages = new ArrayList<>();
-        messages.add(new SystemMessage(buildSystemPrompt(snapshot.timezone())));
+        messages.add(new SystemMessage(buildSystemPrompt(snapshot)));
         messages.addAll(historyMapper.toPromptMessages(snapshot.history()));
 
         ToolCallback[] callbacks = MethodToolCallbackProvider.builder()
@@ -139,7 +139,7 @@ public class AgentHarnessService {
                     messageRepository.findTop20BySessionIdOrderByCreatedAtDesc(sessionId)
             );
             Collections.reverse(last);
-            return new TurnSnapshot(user.getId(), user.getTimezone(), last);
+            return new TurnSnapshot(user.getId(), user.getTimezone(), user.getProfileSummary(), session.getSummary(), last);
         });
     }
 
@@ -217,17 +217,29 @@ public class AgentHarnessService {
         throw new IllegalStateException("ToolCallingManager не вернул ToolResponseMessage");
     }
 
-    private String buildSystemPrompt(String timezone) {
-        ZoneId zoneId = ZoneId.of(timezone != null && !timezone.isBlank() ? timezone : "Europe/Moscow");
+    private String buildSystemPrompt(TurnSnapshot snapshot) {
+        ZoneId zoneId = ZoneId.of(snapshot.timezone() != null && !snapshot.timezone().isBlank() ? snapshot.timezone() : "Europe/Moscow");
         String nowFormatted = TIME_FMT.format(ZonedDateTime.now(zoneId));
-        return """
-                Ты — Дайджест-агент, ИИ-ассистент разработчика.
-                Отвечай кратко, по делу и на русском языке.
-                Текущее время пользователя: %s (часовой пояс: %s).
-                Если для ответа нужны актуальные данные системы (например, список подключённых MCP-серверов), вызывай доступные инструменты и опирайся только на их реальный результат — не выдумывай данные.
-                """.formatted(nowFormatted, zoneId.getId()).strip();
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("Ты — Дайджест-агент, ИИ-ассистент разработчика.\n");
+        sb.append("Отвечай кратко, по делу и на русском языке.\n");
+        sb.append("Текущее время пользователя: ").append(nowFormatted).append(" (часовой пояс: ").append(zoneId.getId()).append(").\n");
+        sb.append("Если для ответа нужны актуальные данные системы, вызывай доступные инструменты.\n");
+
+        if (snapshot.profileSummary() != null && !snapshot.profileSummary().isBlank()) {
+            sb.append("Используй эти факты о пользователе для персонализации ответов:\n");
+            sb.append(snapshot.profileSummary()).append("\n");
+        }
+
+        if (snapshot.sessionSummary() != null && !snapshot.sessionSummary().isBlank()) {
+            sb.append("Этот диалог начался раньше. Вот краткое изложение предыдущих событий:\n");
+            sb.append(snapshot.sessionSummary()).append("\n");
+        }
+
+        return sb.toString().strip();
     }
 
-    private record TurnSnapshot(Long userId, String timezone, List<ChatMessage> history) {
+    private record TurnSnapshot(Long userId, String timezone, String profileSummary, String sessionSummary, List<ChatMessage> history) {
     }
 }
