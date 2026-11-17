@@ -8,4 +8,4 @@
 
 [Схема базы данных](docs/design/database-schema.md)
 
-[Исходное задание](docs/overall-task.md)
+[Исходное задание](docs/project/overall-task.md)

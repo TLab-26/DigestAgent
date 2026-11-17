@@ -1,29 +1,30 @@
-- [Исходное задание](overall-task.md)
-- [Вопросы заказчику](in_progress/open-questions.md)
-- Гайды
-  - [Создание и оформление задачи](guides/new_task.md)
-  - [Создание и оформление эпика](guides/epic.md)
-  - [Оформление документации](guides/documentation.md)
-  - [Оформление коммитов](guides/commits.md)
 - Требования
   - [Описание системы и PDOM](requirements/overview.md)
   - [Пользовательские истории и критерии приёмки](requirements/user_stories.md)
   - [Функциональная спецификация](requirements/functional-specification.md)
   - [Функциональная модель](requirements/functional-model.md)
+  - [Функциональные требования (в работе)](requirements/functional-requirements.md)
+  - [Нефункциональные требования (в работе)](requirements/nonfunctional-requirements.md)
 - Проектирование
-  - [Архитектура](archive/architecture.md)
   - [Схема базы данных](design/database-schema.md)
-- Встречи
-  - [21.10.2026](meetings/2026-10-21/summary.md)
-  - [26.10.2026](meetings/2026-10-26/summary.md)
-- Отчёты
-  - [Отчёт заказчику](reports/report_1_week.md)
-  - [План проекта, роли и процесс команды](archive/project_plan.md)
-- В работе
-  - [Сравнение LLM-провайдеров](in_progress/architecture.md)
-  - [Функциональные требования](in_progress/functional_reqs.md)
-  - [Нефункциональные требования](in_progress/nonfunctional_reqs.md)
-  - [Обзор готовых решений](in_progress/research/review.md)
+- Гайды
+  - [Создание и оформление задачи](guides/new_task.md)
+  - [Создание и оформление эпика](guides/epic.md)
+  - [Оформление документации](guides/documentation.md)
+  - [Оформление коммитов](guides/commits.md)
+- Проект
+  - [Исходное задание](project/overall-task.md)
+  - [Отчёт заказчику](project/report-week-01.md)
+  - Встречи
+    - [21.10.2026](project/meetings/2026-10-21/summary.md)
+    - [26.10.2026](project/meetings/2026-10-26/summary.md)
+  - В работе
+    - [Вопросы заказчику](project/in_progress/open-questions.md)
+    - [Сравнение LLM-провайдеров](project/in_progress/llm-provider-comparison.md)
+    - [Обзор готовых решений](project/in_progress/existing-solutions-review.md)
+  - Архив
+    - [Обзор архитектуры](project/archive/architecture.md)
+    - [План проекта, роли и процесс команды](project/archive/project_plan.md)
 - Диаграммы
   - [PDOM](attachments/diagrams/pdom.svg)
   - [Варианты использования: источники](attachments/diagrams/use-cases-sources.svg)
