@@ -6,7 +6,7 @@
   - [Функциональная спецификация](requirements/functional-specification.md)
   - [Функциональная модель](requirements/functional-model.md)
 - Проектирование
-  - [Архитектура](design/architecture.md)
+  - [Архитектура](archive/architecture.md)
   - [Схема базы данных](design/database-schema.md)
 - Встречи
   - [21.10.2026](meetings/2026-10-21/summary.md)

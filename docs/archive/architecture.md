@@ -21,4 +21,4 @@
 
 ### Архитектура БД
 
-[Схема базы данных](database-schema.md)
+[Схема базы данных](../design/database-schema.md)
