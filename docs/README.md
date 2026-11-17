@@ -1,5 +1,9 @@
 - [Исходное задание](overall-task.md)
 - [Вопросы заказчику](in_progress/open-questions.md)
+- Гайды
+  - [Создание и оформление задачи](guides/new_task.md)
+  - [Создание и оформление эпика](guides/epic.md)
+  - [Оформление документации](guides/documentation.md)
 - Требования
   - [Описание системы и PDOM](requirements/overview.md)
   - [Пользовательские истории и критерии приёмки](requirements/user_stories.md)
