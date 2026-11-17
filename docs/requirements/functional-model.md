@@ -2,7 +2,7 @@
 
 ## Контекстная диаграмма
 
-![Контекстная диаграмма A-0](../diagrams/idef0-context.svg)
+<img src="../attachments/diagrams/idef0-context.svg" alt="Контекстная диаграмма A-0" width="1000">
 
 | Тип | Стрелка | Содержание |
 |---|---|---|
@@ -24,4 +24,4 @@
 
 ## Дерево декомпозиции
 
-![Дерево декомпозиции функций](../diagrams/idef0-decomposition-tree.svg)
+<img src="../attachments/diagrams/idef0-decomposition-tree.svg" alt="Дерево декомпозиции функций" width="1000">

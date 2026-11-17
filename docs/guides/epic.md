@@ -32,7 +32,7 @@
 
 ## Пример оформленного эпика
 
-<img src="pics/epic.png" alt="Пример карточки эпика" width="1000">
+<img src="../attachments/pics/epic.png" alt="Пример карточки эпика" width="1000">
 
 ## Создание подзадачи в эпике
 
@@ -40,8 +40,8 @@
 
 Открываем карточку эпика и нажимаем `Create sub-issue`. Подзадачу оформляем по [гайду по задачам](new_task.md).
 
-<img src="pics/subtask_creation.png" alt="Создание подзадачи в эпике" width="1000">
+<img src="../attachments/pics/subtask_creation.png" alt="Создание подзадачи в эпике" width="1000">
 
 ### Пример подзадачи
 
-<img src="subtask/img.png" alt="Пример карточки подзадачи" width="1000">
+<img src="../attachments/pics/subtask.png" alt="Пример карточки подзадачи" width="1000">

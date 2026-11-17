@@ -72,4 +72,4 @@
 
 ## Пример оформленной задачи
 
-<img src="subtask/img.png" alt="Карточка задачи №18" width="1000">
+<img src="../attachments/pics/subtask.png" alt="Карточка задачи №18" width="1000">

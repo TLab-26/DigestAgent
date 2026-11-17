@@ -2,7 +2,7 @@
 
 [Схема в dbdiagram.io](https://dbdiagram.io/d/DigestAgent-6ad8e43bf65bbc60f6f427e3)
 
-![Схема базы данных](../diagrams/database-schema.svg)
+<img src="../attachments/diagrams/database-schema.svg" alt="Схема базы данных" width="1000">
 
 ## Перечисления
 
