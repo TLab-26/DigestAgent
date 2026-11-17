@@ -4,6 +4,7 @@
   - [Создание и оформление задачи](guides/new_task.md)
   - [Создание и оформление эпика](guides/epic.md)
   - [Оформление документации](guides/documentation.md)
+  - [Оформление коммитов](guides/commits.md)
 - Требования
   - [Описание системы и PDOM](requirements/overview.md)
   - [Пользовательские истории и критерии приёмки](requirements/user_stories.md)
