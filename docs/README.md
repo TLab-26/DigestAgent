@@ -11,6 +11,11 @@
   - [Создание и оформление задачи](guides/new_task.md)
   - [Создание и оформление эпика](guides/epic.md)
   - [Оформление документации](guides/documentation.md)
+    - [Модель предметной области (PDOM)](guides/domain-model.md)
+    - [Варианты использования](guides/use-cases.md)
+    - [Требования и спецификация качества](guides/requirements.md)
+    - [Функциональное моделирование и IDEF0](guides/idef0.md)
+    - [Диаграммы потоков данных (ДПД)](guides/data-flow-diagrams.md)
   - [Оформление коммитов](guides/commits.md)
 - Проект
   - [Исходное задание](project/overall-task.md)
