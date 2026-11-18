@@ -14,12 +14,12 @@
   - [Оформление коммитов](guides/commits.md)
 - Проект
   - [Исходное задание](project/overall-task.md)
+  - [Вопросы заказчику](project/open-questions.md)
   - [Отчёт заказчику](project/report-week-01.md)
   - Встречи
     - [21.10.2026](project/meetings/2026-10-21/summary.md)
     - [26.10.2026](project/meetings/2026-10-26/summary.md)
   - В работе
-    - [Вопросы заказчику](project/in_progress/open-questions.md)
     - [Сравнение LLM-провайдеров](project/in_progress/llm-provider-comparison.md)
     - [Обзор готовых решений](project/in_progress/existing-solutions-review.md)
   - Архив
