@@ -56,3 +56,10 @@ server:
 agent:
   harness:
     max-steps: 5
+
+digest:
+  scheduler:
+    poll-delay-ms: ${SCHEDULER_POLL_DELAY_MS:10000}
+    workers: ${SCHEDULER_WORKERS:4}
+    queue-capacity: ${SCHEDULER_QUEUE_CAPACITY:32}
+
