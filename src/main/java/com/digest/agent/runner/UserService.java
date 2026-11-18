@@ -1,7 +1,7 @@
-package com.digest.agent.service;
+package com.digest.agent.runner;
 
 import com.digest.agent.domain.entity.User;
-import com.digest.agent.repository.UserRepository;
+import com.digest.agent.domain.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

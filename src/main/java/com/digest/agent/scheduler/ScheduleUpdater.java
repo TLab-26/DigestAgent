@@ -1,4 +1,4 @@
-package com.digest.agent.domain.scheduler;
+package com.digest.agent.scheduler;
 
 import java.time.Instant;
 

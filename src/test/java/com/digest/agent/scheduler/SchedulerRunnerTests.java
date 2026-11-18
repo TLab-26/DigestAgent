@@ -1,4 +1,4 @@
-package com.digest.agent;
+package com.digest.agent.scheduler;
 
 import com.digest.agent.domain.entity.Schedule;
 import com.digest.agent.domain.exception.InvalidScheduleException;
@@ -7,12 +7,7 @@ import com.digest.agent.domain.exception.InvalidScheduleTimezoneException;
 import com.digest.agent.domain.exception.MissingScheduleTaskException;
 import com.digest.agent.domain.exception.ScheduleExecutionException;
 import com.digest.agent.domain.entity.User;
-import com.digest.agent.domain.scheduler.ScheduleTask;
-import com.digest.agent.domain.scheduler.SchedulerRunner;
-import com.digest.agent.domain.scheduler.SchedulerChecker;
-import com.digest.agent.domain.scheduler.ScheduleCalculator;
-import com.digest.agent.domain.scheduler.ScheduleUpdater;
-import com.digest.agent.repository.ScheduleRepository;
+import com.digest.agent.domain.repository.ScheduleRepository;
 import org.junit.jupiter.api.Test;
 import java.time.Instant;
 import java.util.List;

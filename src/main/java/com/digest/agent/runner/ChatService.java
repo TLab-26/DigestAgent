@@ -1,12 +1,12 @@
-package com.digest.agent.service;
+package com.digest.agent.runner;
 
 import com.digest.agent.domain.entity.ChatMessage;
 import com.digest.agent.domain.entity.ChatSession;
 import com.digest.agent.domain.entity.User;
 import com.digest.agent.domain.enums.MessageRole;
 import com.digest.agent.harness.AgentHarnessService;
-import com.digest.agent.repository.ChatMessageRepository;
-import com.digest.agent.repository.ChatSessionRepository;
+import com.digest.agent.domain.repository.ChatMessageRepository;
+import com.digest.agent.domain.repository.ChatSessionRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.model.ChatModel;
@@ -17,7 +17,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionOperations;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 

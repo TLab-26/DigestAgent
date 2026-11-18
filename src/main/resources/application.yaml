@@ -39,11 +39,6 @@ spring:
       pgvector:
         initialize-schema: false
 
-#Для запуска ConsoleChatRunner
-openrouter:
-  runner:
-    enabled: false
-
 # Флаг для консольного чата (ConsoleChatRunner)
 console:
   chat:

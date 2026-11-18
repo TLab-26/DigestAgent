@@ -1,4 +1,4 @@
-package com.digest.agent;
+package com.digest.agent.scheduler;
 
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -31,10 +31,8 @@ import com.digest.agent.domain.exception.ScheduleSubmissionException;
 import com.digest.agent.domain.exception.SchedulerConfigurationException;
 
 
-import com.digest.agent.domain.scheduler.SchedulerRunner;
-import com.digest.agent.domain.scheduler.SchedulerWorker;
-import com.digest.agent.domain.scheduler.SchedulerWorkerConfiguration;
-import com.digest.agent.repository.ScheduleRepository;
+import com.digest.agent.config.SchedulerWorkerConfiguration;
+import com.digest.agent.domain.repository.ScheduleRepository;
 
 class SchedulerWorkerTests {
     @Test

@@ -1,4 +1,4 @@
-package com.digest.agent.repository;
+package com.digest.agent.domain.repository;
 
 import com.digest.agent.domain.entity.Schedule;
 import org.springframework.data.jpa.repository.JpaRepository;

@@ -1,4 +1,4 @@
-package com.digest.agent.domain.scheduler;
+package com.digest.agent.scheduler;
 
 import java.time.Instant;
 import java.util.List;
@@ -8,7 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.digest.agent.domain.exception.MissingScheduleTaskException;
 import com.digest.agent.domain.exception.ScheduleExecutionException;
-import com.digest.agent.repository.ScheduleRepository;
+import com.digest.agent.domain.repository.ScheduleRepository;
 
 import lombok.RequiredArgsConstructor;
 

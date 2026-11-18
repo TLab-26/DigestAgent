@@ -1,9 +1,9 @@
-package com.digest.agent.harness.tool;
+package com.digest.agent.harness.tools;
 
 import com.digest.agent.domain.entity.McpServer;
 import com.digest.agent.domain.entity.User;
-import com.digest.agent.repository.McpServerRepository;
-import com.digest.agent.repository.UserRepository;
+import com.digest.agent.domain.repository.McpServerRepository;
+import com.digest.agent.domain.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;

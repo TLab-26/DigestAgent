@@ -1,4 +1,4 @@
-package com.digest.agent.domain.scheduler;
+package com.digest.agent.config;
 
 import com.digest.agent.domain.exception.SchedulerConfigurationException;
 import org.springframework.beans.factory.annotation.Value;

@@ -1,12 +1,10 @@
-package com.digest.agent;
+package com.digest.agent.scheduler;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.stream.LongStream;
 
-import com.digest.agent.domain.scheduler.SchedulerRunner;
-import com.digest.agent.domain.scheduler.SchedulerWorker;
-import com.digest.agent.repository.ScheduleRepository;
+import com.digest.agent.domain.repository.ScheduleRepository;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.data.domain.Pageable;

@@ -1,4 +1,4 @@
-package com.digest.agent.domain.scheduler;
+package com.digest.agent.scheduler;
 
 import java.util.Set;
 import java.util.List;
@@ -7,7 +7,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
 import com.digest.agent.domain.exception.SchedulePollingException;
-import com.digest.agent.repository.ScheduleRepository;
+import com.digest.agent.domain.repository.ScheduleRepository;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.RejectedExecutionException;
 
