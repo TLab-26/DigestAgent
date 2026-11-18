@@ -19,12 +19,11 @@
   - Встречи
     - [21.10.2026](project/meetings/2026-10-21/summary.md)
     - [26.10.2026](project/meetings/2026-10-26/summary.md)
-  - В работе
-    - [Сравнение LLM-провайдеров](project/in_progress/llm-provider-comparison.md)
-    - [Обзор готовых решений](project/in_progress/existing-solutions-review.md)
   - Архив
     - [Обзор архитектуры](project/archive/architecture.md)
     - [План проекта, роли и процесс команды](project/archive/project_plan.md)
+    - [Сравнение LLM-провайдеров](project/archive/llm-provider-comparison.md)
+    - [Обзор готовых решений](project/archive/existing-solutions-review.md)
 - Диаграммы
   - [PDOM](attachments/diagrams/pdom.svg)
   - [Варианты использования: источники](attachments/diagrams/use-cases-sources.svg)
