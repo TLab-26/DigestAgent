@@ -3,8 +3,8 @@
   - [Пользовательские истории и критерии приёмки](requirements/user_stories.md)
   - [Функциональная спецификация](requirements/functional-specification.md)
   - [Функциональная модель](requirements/functional-model.md)
-  - [Функциональные требования (в работе)](requirements/functional-requirements.md)
-  - [Нефункциональные требования (в работе)](requirements/nonfunctional-requirements.md)
+  - [Функциональные требования (в работе)](project/in_progress/functional-requirements.md)
+  - [Нефункциональные требования (в работе)](project/in_progress/nonfunctional-requirements.md)
 - Проектирование
   - [Схема базы данных](design/database-schema.md)
 - Гайды
