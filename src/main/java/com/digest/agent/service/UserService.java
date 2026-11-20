@@ -1,4 +1,4 @@
-package com.digest.agent.runner;
+package com.digest.agent.service;
 
 import com.digest.agent.domain.entity.User;
 import com.digest.agent.domain.repository.UserRepository;
