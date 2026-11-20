@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="880" viewBox="0 0 1000 880" role="img" aria-labelledby="title desc"><title id="title">Источники: варианты использования</title><desc id="desc">Повторные фигурки обозначают одних и тех же акторов. Стрелка обозначает инициатора, линия обозначает участника.</desc><defs><marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10" fill="none" stroke="#273142" stroke-width="1.5"/></marker></defs><rect width="1000" height="880" fill="white"/><g font-family="Arial, sans-serif" font-size="16" fill="#182332">
+<text x="40" y="35" font-size="22" font-weight="bold">Источники</text>
+<text x="40" y="63" font-size="13" fill="#526174">Стрелка обозначает инициатора. Линия обозначает участника. Фигурки повторяют одну роль.</text>
+<path data-actor="Пользователь" data-use-case="UC-001" data-role="initiator" d="M125,230.0L260,230.0" fill="none" stroke="#273142" stroke-width="1.5" marker-end="url(#arrow)"/>
+<g stroke="#273142" fill="none" stroke-width="1.6"><circle cx="100" cy="205.0" r="10"/><path d="M100,215.0v30m-20,-20h40m-20,20l-17,21m17,-21l17,21"/></g><text x="100" y="287.0" text-anchor="middle">Пользователь</text>
+<path data-actor="Агент" data-use-case="UC-001" data-role="participant" d="M825,175.0L617,202.0" fill="none" stroke="#273142" stroke-width="1.5"/>
+<g stroke="#273142" fill="none" stroke-width="1.6"><circle cx="850" cy="150.0" r="10"/><path d="M850,160.0v30m-20,-20h40m-20,20l-17,21m17,-21l17,21"/></g><text x="850" y="232.0" text-anchor="middle">Агент</text>
+<path data-actor="Источник" data-use-case="UC-001" data-role="participant" d="M825,285.0L617,258.0" fill="none" stroke="#273142" stroke-width="1.5"/>
+<g stroke="#273142" fill="none" stroke-width="1.6"><circle cx="850" cy="260.0" r="10"/><path d="M850,270.0v30m-20,-20h40m-20,20l-17,21m17,-21l17,21"/></g><text x="850" y="342.0" text-anchor="middle">Источник</text>
+<g data-use-case="UC-001"><ellipse cx="450" cy="230.0" rx="190" ry="59" fill="white" stroke="#273142" stroke-width="1.6"/><text x="450" y="202.0" text-anchor="middle" font-size="13" fill="#526174">UC-001</text>
+<text x="450" y="233.0" text-anchor="middle">Подключить источник</text>
+<text x="450" y="313.0" text-anchor="middle" font-size="13" fill="#526174">Обязательно</text></g>
+<path d="M35,356H965" stroke="#e5e8ec"/>
+<path data-actor="Пользователь" data-use-case="UC-002" data-role="initiator" d="M125,490.0L260,490.0" fill="none" stroke="#273142" stroke-width="1.5" marker-end="url(#arrow)"/>
+<g stroke="#273142" fill="none" stroke-width="1.6"><circle cx="100" cy="465.0" r="10"/><path d="M100,475.0v30m-20,-20h40m-20,20l-17,21m17,-21l17,21"/></g><text x="100" y="547.0" text-anchor="middle">Пользователь</text>
+<path data-actor="Агент" data-use-case="UC-002" data-role="participant" d="M825,435.0L617,462.0" fill="none" stroke="#273142" stroke-width="1.5"/>
+<g stroke="#273142" fill="none" stroke-width="1.6"><circle cx="850" cy="410.0" r="10"/><path d="M850,420.0v30m-20,-20h40m-20,20l-17,21m17,-21l17,21"/></g><text x="850" y="492.0" text-anchor="middle">Агент</text>
+<path data-actor="Система" data-use-case="UC-002" data-role="participant" d="M825,545.0L617,518.0" fill="none" stroke="#273142" stroke-width="1.5"/>
+<g stroke="#273142" fill="none" stroke-width="1.6"><circle cx="850" cy="520.0" r="10"/><path d="M850,530.0v30m-20,-20h40m-20,20l-17,21m17,-21l17,21"/></g><text x="850" y="602.0" text-anchor="middle">Система</text>
+<g data-use-case="UC-002"><ellipse cx="450" cy="490.0" rx="190" ry="59" fill="white" stroke="#273142" stroke-width="1.6"/><text x="450" y="462.0" text-anchor="middle" font-size="13" fill="#526174">UC-002</text>
+<text x="450" y="493.0" text-anchor="middle">Просмотреть источники</text>
+<text x="450" y="573.0" text-anchor="middle" font-size="13" fill="#526174">Предложение</text></g>
+<path d="M35,616H965" stroke="#e5e8ec"/>
+<path data-actor="Пользователь" data-use-case="UC-003" data-role="initiator" d="M125,750.0L260,750.0" fill="none" stroke="#273142" stroke-width="1.5" marker-end="url(#arrow)"/>
+<g stroke="#273142" fill="none" stroke-width="1.6"><circle cx="100" cy="725.0" r="10"/><path d="M100,735.0v30m-20,-20h40m-20,20l-17,21m17,-21l17,21"/></g><text x="100" y="807.0" text-anchor="middle">Пользователь</text>
+<path data-actor="Агент" data-use-case="UC-003" data-role="participant" d="M825,695.0L617,722.0" fill="none" stroke="#273142" stroke-width="1.5"/>
+<g stroke="#273142" fill="none" stroke-width="1.6"><circle cx="850" cy="670.0" r="10"/><path d="M850,680.0v30m-20,-20h40m-20,20l-17,21m17,-21l17,21"/></g><text x="850" y="752.0" text-anchor="middle">Агент</text>
+<path data-actor="Система" data-use-case="UC-003" data-role="participant" d="M825,805.0L617,778.0" fill="none" stroke="#273142" stroke-width="1.5"/>
+<g stroke="#273142" fill="none" stroke-width="1.6"><circle cx="850" cy="780.0" r="10"/><path d="M850,790.0v30m-20,-20h40m-20,20l-17,21m17,-21l17,21"/></g><text x="850" y="862.0" text-anchor="middle">Система</text>
+<g data-use-case="UC-003"><ellipse cx="450" cy="750.0" rx="190" ry="59" fill="white" stroke="#273142" stroke-width="1.6"/><text x="450" y="722.0" text-anchor="middle" font-size="13" fill="#526174">UC-003</text>
+<text x="450" y="753.0" text-anchor="middle">Отключить источник</text>
+<text x="450" y="833.0" text-anchor="middle" font-size="13" fill="#526174">Предложение</text></g>
+<path d="M35,876H965" stroke="#e5e8ec"/>
+</g></svg>
