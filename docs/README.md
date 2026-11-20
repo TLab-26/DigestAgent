@@ -7,6 +7,7 @@
   - [Нефункциональные требования (в работе)](project/in_progress/nonfunctional-requirements.md)
 - Проектирование
   - [Схема базы данных](design/database-schema.md)
+  - [Embedding: сохранение сводок и поиск по истории](design/embedding.md)
 - Гайды
   - [Создание и оформление задачи](guides/new_task.md)
   - [Создание и оформление эпика](guides/epic.md)
@@ -20,6 +21,7 @@
 - Проект
   - [Исходное задание](project/overall-task.md)
   - [Вопросы заказчику](project/open-questions.md)
+  - [Вопросы по поиску в истории сводок](project/embedding-questions.md)
   - [Отчёт заказчику](project/report-week-01.md)
   - Встречи
     - [21.10.2026](project/meetings/2026-10-21/summary.md)
