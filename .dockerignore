@@ -1,0 +1,17 @@
+.git
+.gitignore
+.idea
+.gradle
+build
+bin
+out
+docs
+*.log
+.env
+.env.*
+!.env.example
+README.md
+src/test
+Dockerfile
+docker-compose.yml
+gradlew.bat

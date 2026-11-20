@@ -1,41 +1,46 @@
-# Maven
-target/
-
-# Gradle
-.gradle/
-build/
-.kotlin/
-
-# IntelliJ IDEA
-.idea/
-*.iml
-*.ipr
-*.iws
-out/
-
-# Eclipse / Spring Tool Suite
-.classpath
-.project
-.settings/
-.factorypath
-.apt_generated/
-.sts4-cache/
-bin/
-
-# Logs and JVM diagnostics
-logs/
-*.log
-*.hprof
-replay_pid*
-
-# Local environment and Spring configuration
 .env
 .env.*
 !.env.example
-!.env.template
-application-local.properties
-application-local.yml
-application-local.yaml
+.gradle
+build/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### Logs ###
+logs/
+*.log
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+bin/
+!**/src/main/**/bin/
+!**/src/test/**/bin/
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+out/
+!**/src/main/**/out/
+!**/src/test/**/out/
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+
+### VS Code ###
+.vscode/
 
 # macOS / Windows
 .DS_Store
