@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1500" viewBox="0 0 1000 1500" role="img" aria-labelledby="title desc"><title id="title">Подписки: варианты использования</title><desc id="desc">Повторные фигурки обозначают одних и тех же акторов. Стрелка обозначает инициатора, линия обозначает участника.</desc><defs><marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10" fill="none" stroke="#273142" stroke-width="1.5"/></marker></defs><rect width="1000" height="1500" fill="white"/><g font-family="Arial, sans-serif" font-size="16" fill="#182332">
+<text x="40" y="35" font-size="22" font-weight="bold">Подписки</text>
+<text x="40" y="63" font-size="13" fill="#526174">Стрелка обозначает инициатора. Линия обозначает участника. Фигурки повторяют одну роль.</text>
+<path data-actor="Пользователь" data-use-case="UC-004" data-role="initiator" d="M125,230.0L260,230.0" fill="none" stroke="#273142" stroke-width="1.5" marker-end="url(#arrow)"/>
+<g stroke="#273142" fill="none" stroke-width="1.6"><circle cx="100" cy="205.0" r="10"/><path d="M100,215.0v30m-20,-20h40m-20,20l-17,21m17,-21l17,21"/></g><text x="100" y="287.0" text-anchor="middle">Пользователь</text>
+<path data-actor="Агент" data-use-case="UC-004" data-role="participant" d="M825,175.0L617,202.0" fill="none" stroke="#273142" stroke-width="1.5"/>
+<g stroke="#273142" fill="none" stroke-width="1.6"><circle cx="850" cy="150.0" r="10"/><path d="M850,160.0v30m-20,-20h40m-20,20l-17,21m17,-21l17,21"/></g><text x="850" y="232.0" text-anchor="middle">Агент</text>
+<path data-actor="Система" data-use-case="UC-004" data-role="participant" d="M825,285.0L617,258.0" fill="none" stroke="#273142" stroke-width="1.5"/>
+<g stroke="#273142" fill="none" stroke-width="1.6"><circle cx="850" cy="260.0" r="10"/><path d="M850,270.0v30m-20,-20h40m-20,20l-17,21m17,-21l17,21"/></g><text x="850" y="342.0" text-anchor="middle">Система</text>
+<g data-use-case="UC-004"><ellipse cx="450" cy="230.0" rx="190" ry="59" fill="white" stroke="#273142" stroke-width="1.6"/><text x="450" y="202.0" text-anchor="middle" font-size="13" fill="#526174">UC-004</text>
+<text x="450" y="233.0" text-anchor="middle">Создать подписку</text>
+<text x="450" y="313.0" text-anchor="middle" font-size="13" fill="#526174">Обязательно</text></g>
+<path d="M35,356H965" stroke="#e5e8ec"/>
+<path data-actor="Пользователь" data-use-case="UC-005" data-role="initiator" d="M125,470.0L260,470.0" fill="none" stroke="#273142" stroke-width="1.5" marker-end="url(#arrow)"/>
+<g stroke="#273142" fill="none" stroke-width="1.6"><circle cx="100" cy="445.0" r="10"/><path d="M100,455.0v30m-20,-20h40m-20,20l-17,21m17,-21l17,21"/></g><text x="100" y="527.0" text-anchor="middle">Пользователь</text>
+<path data-actor="Агент" data-use-case="UC-005" data-role="participant" d="M825,470.0L640,470.0" fill="none" stroke="#273142" stroke-width="1.5"/>
+<g stroke="#273142" fill="none" stroke-width="1.6"><circle cx="850" cy="445.0" r="10"/><path d="M850,455.0v30m-20,-20h40m-20,20l-17,21m17,-21l17,21"/></g><text x="850" y="527.0" text-anchor="middle">Агент</text>
+<g data-use-case="UC-005"><ellipse cx="450" cy="470.0" rx="190" ry="59" fill="white" stroke="#273142" stroke-width="1.6"/><text x="450" y="442.0" text-anchor="middle" font-size="13" fill="#526174">UC-005</text>
+<text x="450" y="473.0" text-anchor="middle">Изменить подписку</text>
+<text x="450" y="553.0" text-anchor="middle" font-size="13" fill="#526174">Предложение</text></g>
+<path d="M35,576H965" stroke="#e5e8ec"/>
+<path data-actor="Пользователь" data-use-case="UC-006" data-role="initiator" d="M125,690.0L260,690.0" fill="none" stroke="#273142" stroke-width="1.5" marker-end="url(#arrow)"/>
+<g stroke="#273142" fill="none" stroke-width="1.6"><circle cx="100" cy="665.0" r="10"/><path d="M100,675.0v30m-20,-20h40m-20,20l-17,21m17,-21l17,21"/></g><text x="100" y="747.0" text-anchor="middle">Пользователь</text>
+<path data-actor="Агент" data-use-case="UC-006" data-role="participant" d="M825,690.0L640,690.0" fill="none" stroke="#273142" stroke-width="1.5"/>
+<g stroke="#273142" fill="none" stroke-width="1.6"><circle cx="850" cy="665.0" r="10"/><path d="M850,675.0v30m-20,-20h40m-20,20l-17,21m17,-21l17,21"/></g><text x="850" y="747.0" text-anchor="middle">Агент</text>
+<g data-use-case="UC-006"><ellipse cx="450" cy="690.0" rx="190" ry="59" fill="white" stroke="#273142" stroke-width="1.6"/><text x="450" y="662.0" text-anchor="middle" font-size="13" fill="#526174">UC-006</text>
+<text x="450" y="693.0" text-anchor="middle">Приостановить подписку</text>
+<text x="450" y="773.0" text-anchor="middle" font-size="13" fill="#526174">Предложение</text></g>
+<path d="M35,796H965" stroke="#e5e8ec"/>
+<path data-actor="Пользователь" data-use-case="UC-007" data-role="initiator" d="M125,910.0L260,910.0" fill="none" stroke="#273142" stroke-width="1.5" marker-end="url(#arrow)"/>
+<g stroke="#273142" fill="none" stroke-width="1.6"><circle cx="100" cy="885.0" r="10"/><path d="M100,895.0v30m-20,-20h40m-20,20l-17,21m17,-21l17,21"/></g><text x="100" y="967.0" text-anchor="middle">Пользователь</text>
+<path data-actor="Агент" data-use-case="UC-007" data-role="participant" d="M825,910.0L640,910.0" fill="none" stroke="#273142" stroke-width="1.5"/>
+<g stroke="#273142" fill="none" stroke-width="1.6"><circle cx="850" cy="885.0" r="10"/><path d="M850,895.0v30m-20,-20h40m-20,20l-17,21m17,-21l17,21"/></g><text x="850" y="967.0" text-anchor="middle">Агент</text>
+<g data-use-case="UC-007"><ellipse cx="450" cy="910.0" rx="190" ry="59" fill="white" stroke="#273142" stroke-width="1.6"/><text x="450" y="882.0" text-anchor="middle" font-size="13" fill="#526174">UC-007</text>
+<text x="450" y="913.0" text-anchor="middle">Возобновить подписку</text>
+<text x="450" y="993.0" text-anchor="middle" font-size="13" fill="#526174">Предложение</text></g>
+<path d="M35,1016H965" stroke="#e5e8ec"/>
+<path data-actor="Пользователь" data-use-case="UC-008" data-role="initiator" d="M125,1130.0L260,1130.0" fill="none" stroke="#273142" stroke-width="1.5" marker-end="url(#arrow)"/>
+<g stroke="#273142" fill="none" stroke-width="1.6"><circle cx="100" cy="1105.0" r="10"/><path d="M100,1115.0v30m-20,-20h40m-20,20l-17,21m17,-21l17,21"/></g><text x="100" y="1187.0" text-anchor="middle">Пользователь</text>
+<path data-actor="Агент" data-use-case="UC-008" data-role="participant" d="M825,1130.0L640,1130.0" fill="none" stroke="#273142" stroke-width="1.5"/>
+<g stroke="#273142" fill="none" stroke-width="1.6"><circle cx="850" cy="1105.0" r="10"/><path d="M850,1115.0v30m-20,-20h40m-20,20l-17,21m17,-21l17,21"/></g><text x="850" y="1187.0" text-anchor="middle">Агент</text>
+<g data-use-case="UC-008"><ellipse cx="450" cy="1130.0" rx="190" ry="59" fill="white" stroke="#273142" stroke-width="1.6"/><text x="450" y="1102.0" text-anchor="middle" font-size="13" fill="#526174">UC-008</text>
+<text x="450" y="1133.0" text-anchor="middle">Удалить подписку</text>
+<text x="450" y="1213.0" text-anchor="middle" font-size="13" fill="#526174">Предложение</text></g>
+<path d="M35,1236H965" stroke="#e5e8ec"/>
+<path data-actor="Пользователь" data-use-case="UC-009" data-role="initiator" d="M125,1370.0L260,1370.0" fill="none" stroke="#273142" stroke-width="1.5" marker-end="url(#arrow)"/>
+<g stroke="#273142" fill="none" stroke-width="1.6"><circle cx="100" cy="1345.0" r="10"/><path d="M100,1355.0v30m-20,-20h40m-20,20l-17,21m17,-21l17,21"/></g><text x="100" y="1427.0" text-anchor="middle">Пользователь</text>
+<path data-actor="Агент" data-use-case="UC-009" data-role="participant" d="M825,1315.0L617,1342.0" fill="none" stroke="#273142" stroke-width="1.5"/>
+<g stroke="#273142" fill="none" stroke-width="1.6"><circle cx="850" cy="1290.0" r="10"/><path d="M850,1300.0v30m-20,-20h40m-20,20l-17,21m17,-21l17,21"/></g><text x="850" y="1372.0" text-anchor="middle">Агент</text>
+<path data-actor="Система" data-use-case="UC-009" data-role="participant" d="M825,1425.0L617,1398.0" fill="none" stroke="#273142" stroke-width="1.5"/>
+<g stroke="#273142" fill="none" stroke-width="1.6"><circle cx="850" cy="1400.0" r="10"/><path d="M850,1410.0v30m-20,-20h40m-20,20l-17,21m17,-21l17,21"/></g><text x="850" y="1482.0" text-anchor="middle">Система</text>
+<g data-use-case="UC-009"><ellipse cx="450" cy="1370.0" rx="190" ry="59" fill="white" stroke="#273142" stroke-width="1.6"/><text x="450" y="1342.0" text-anchor="middle" font-size="13" fill="#526174">UC-009</text>
+<text x="450" y="1373.0" text-anchor="middle">Просмотреть подписки</text>
+<text x="450" y="1453.0" text-anchor="middle" font-size="13" fill="#526174">Обязательно</text></g>
+<path d="M35,1496H965" stroke="#e5e8ec"/>
+</g></svg>

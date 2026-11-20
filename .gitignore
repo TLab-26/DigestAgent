@@ -41,3 +41,12 @@ application-local.yaml
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Downloaded VSS reference materials
+/materials/VSS/
+
+# Local analysis workflow instructions
+/materials/AGENTS.md
+
+# Local assistant workspace
+/.gigatool/

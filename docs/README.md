@@ -1,0 +1,40 @@
+- Требования
+  - [Описание системы и PDOM](requirements/overview.md)
+  - [Пользовательские истории и критерии приёмки](requirements/user_stories.md)
+  - [Функциональная спецификация](requirements/functional-specification.md)
+  - [Функциональная модель](requirements/functional-model.md)
+  - [Функциональные требования (в работе)](project/in_progress/functional-requirements.md)
+  - [Нефункциональные требования (в работе)](project/in_progress/nonfunctional-requirements.md)
+- Проектирование
+  - [Схема базы данных](design/database-schema.md)
+- Гайды
+  - [Создание и оформление задачи](guides/new_task.md)
+  - [Создание и оформление эпика](guides/epic.md)
+  - [Оформление документации](guides/documentation.md)
+    - [Модель предметной области (PDOM)](guides/domain-model.md)
+    - [Варианты использования](guides/use-cases.md)
+    - [Требования и спецификация качества](guides/requirements.md)
+    - [Функциональное моделирование и IDEF0](guides/idef0.md)
+    - [Диаграммы потоков данных (ДПД)](guides/data-flow-diagrams.md)
+  - [Оформление коммитов](guides/commits.md)
+- Проект
+  - [Исходное задание](project/overall-task.md)
+  - [Вопросы заказчику](project/open-questions.md)
+  - [Отчёт заказчику](project/report-week-01.md)
+  - Встречи
+    - [21.10.2026](project/meetings/2026-10-21/summary.md)
+    - [26.10.2026](project/meetings/2026-10-26/summary.md)
+  - Архив
+    - [Обзор архитектуры](project/archive/architecture.md)
+    - [План проекта, роли и процесс команды](project/archive/project_plan.md)
+    - [Сравнение LLM-провайдеров](project/archive/llm-provider-comparison.md)
+    - [Обзор готовых решений](project/archive/existing-solutions-review.md)
+- Диаграммы
+  - [PDOM](attachments/diagrams/pdom.svg)
+  - [Варианты использования: источники](attachments/diagrams/use-cases-sources.svg)
+  - [Варианты использования: подписки](attachments/diagrams/use-cases-subscriptions.svg)
+  - [Варианты использования: подготовка сводок](attachments/diagrams/use-cases-generation.svg)
+  - [Варианты использования: история](attachments/diagrams/use-cases-history.svg)
+  - [IDEF0: контекстная диаграмма](attachments/diagrams/idef0-context.svg)
+  - [IDEF0: дерево декомпозиции](attachments/diagrams/idef0-decomposition-tree.svg)
+  - [Схема базы данных](attachments/diagrams/database-schema.svg)

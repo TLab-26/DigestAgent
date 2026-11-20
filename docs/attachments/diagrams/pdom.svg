@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1740" height="280" viewBox="0 80 1740 280"
+     role="img" aria-labelledby="pdom-title pdom-description" xml:lang="ru">
+  <title id="pdom-title">PDOM-диаграмма системы «Дайджест-агент»</title>
+  <desc id="pdom-description">Пять сущностей: Пользователь, Агент, Источник, Информационная сводка и Подписка.
+    Семь направленных связей; определения и кратности приведены в таблице «Описание ролей и зависимостей» в overview.md.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="12" markerHeight="10" refX="11" refY="5"
+            orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L11 5 L0 10 L3 5 Z" fill="#111"/>
+    </marker>
+    <style>
+      .edge path { fill: none; stroke: #111; stroke-width: 1.4; marker-end: url(#arrow); }
+      text { font-family: Arial, Helvetica, sans-serif; fill: #111; }
+      .label { font-size: 18px; text-anchor: middle; paint-order: stroke fill; stroke: white; stroke-width: 7px; stroke-linejoin: round; }
+      .multiplicity { font-size: 16px; paint-order: stroke fill; stroke: white; stroke-width: 4px; stroke-linejoin: round; }
+      .node rect { fill: white; stroke: #111; stroke-width: 1.5; }
+      .node text { font-size: 18px; text-anchor: middle; dominant-baseline: middle; }
+    </style>
+  </defs>
+  <rect x="0" y="80" width="1740" height="280" fill="white"/>
+
+  <!-- В каждой связи явно записаны сущности, подпись и кратности у обоих концов.
+       При изменениях синхронизировать с таблицей в ../overview.md. -->
+  <g class="edge" id="user-agent" data-source="User" data-target="Agent"
+     data-source-multiplicity="1" data-target-multiplicity="1" data-label="Общается с">
+    <path d="M186 178 H364 V153 H484"/>
+    <text class="label" x="291" y="178">Общается с</text>
+    <text class="multiplicity" x="196" y="168">1</text>
+    <text class="multiplicity" x="470" y="140" text-anchor="end">1</text>
+  </g>
+  <g class="edge" id="agent-source" data-source="Agent" data-target="Source"
+     data-source-multiplicity="0..n" data-target-multiplicity="0..n" data-label="Опрашивает">
+    <path d="M650 151 H1550"/>
+    <text class="label" x="1056" y="151">Опрашивает</text>
+    <text class="multiplicity" x="664" y="140">0..n</text>
+    <text class="multiplicity" x="1537" y="140" text-anchor="end">0..n</text>
+  </g>
+  <g class="edge" id="agent-digest" data-source="Agent" data-target="Digest"
+     data-source-multiplicity="1" data-target-multiplicity="0..n" data-label="Формирует">
+    <path d="M650 170 H732 V241 H815"/>
+    <text class="label" x="726" y="204">Формирует</text>
+    <text class="multiplicity" x="674" y="187">1</text>
+    <text class="multiplicity" x="802" y="231" text-anchor="end">0..n</text>
+  </g>
+  <g class="edge" id="user-digest" data-source="User" data-target="Digest"
+     data-source-multiplicity="1" data-target-multiplicity="0..n" data-label="Получает">
+    <path d="M186 198 H409 V260 H815"/>
+    <text class="label" x="486" y="245">Получает</text>
+    <text class="multiplicity" x="196" y="216">1</text>
+    <text class="multiplicity" x="802" y="278" text-anchor="end">0..n</text>
+  </g>
+  <g class="edge" id="digest-subscription" data-source="Digest" data-target="Subscription"
+     data-source-multiplicity="0..n" data-target-multiplicity="1" data-label="Относится к">
+    <path d="M981 241 H1114 V267 H1250"/>
+    <text class="label" x="1120" y="245">Относится к</text>
+    <text class="multiplicity" x="993" y="261">0..n</text>
+    <text class="multiplicity" x="1238" y="256" text-anchor="end">1</text>
+  </g>
+  <g class="edge" id="user-subscription" data-source="User" data-target="Subscription"
+     data-source-multiplicity="1" data-target-multiplicity="0..n" data-label="Имеет">
+    <path d="M186 233 H304 V305 H1250"/>
+    <text class="label" x="730" y="305">Имеет</text>
+    <text class="multiplicity" x="196" y="251">1</text>
+    <text class="multiplicity" x="1238" y="323" text-anchor="end">0..n</text>
+  </g>
+  <g class="edge" id="subscription-source" data-source="Subscription" data-target="Source"
+     data-source-multiplicity="0..n" data-target-multiplicity="1..n" data-label="Использует">
+    <path d="M1416 286 H1482 V170 H1550"/>
+    <text class="label" x="1482" y="234">Использует</text>
+    <text class="multiplicity" x="1429" y="306">0..n</text>
+    <text class="multiplicity" x="1537" y="188" text-anchor="end">1..n</text>
+  </g>
+
+  <g class="node" id="User" data-label="Пользователь">
+    <rect x="20" y="158" width="166" height="90"/>
+    <text x="103" y="203">Пользователь</text>
+  </g>
+  <g class="node" id="Agent" data-label="Агент">
+    <rect x="484" y="113" width="166" height="76"/>
+    <text x="567" y="151">Агент</text>
+  </g>
+  <g class="node" id="Digest" data-label="Информационная сводка">
+    <rect x="815" y="203" width="166" height="76"/>
+    <text x="898" y="231">Информационная</text>
+    <text x="898" y="253">сводка</text>
+  </g>
+  <g class="node" id="Subscription" data-label="Подписка">
+    <rect x="1250" y="248" width="166" height="76"/>
+    <text x="1333" y="286">Подписка</text>
+  </g>
+  <g class="node" id="Source" data-label="Источник">
+    <rect x="1550" y="113" width="166" height="76"/>
+    <text x="1633" y="151">Источник</text>
+  </g>
+</svg>

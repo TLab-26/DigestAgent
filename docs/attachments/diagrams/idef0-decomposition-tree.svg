@@ -1,0 +1,173 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2040" height="1020" viewBox="0 0 2040 1020" role="img" aria-labelledby="title">
+<title id="title">Дерево декомпозиции функций</title>
+<defs><marker id="arrow" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="9" markerHeight="7" orient="auto"><path d="M0 0 L10 4 L0 8 Z" style="fill:black;stroke:none"/></marker></defs>
+<style>text{font-family:"Times New Roman",serif;fill:black;font-size:20px}rect,path{stroke:black;stroke-width:1.3;fill:none}</style>
+<rect x="0" y="0" width="2040" height="1020" style="fill:white;stroke:none"/>
+<g data-node="A0"><rect x="780" y="30" width="480" height="105"/>
+<text x="1020.0" y="77.5" text-anchor="middle" style="font-size:22px">Подготавливать и предоставлять</text>
+<text x="1020.0" y="103.5" text-anchor="middle" style="font-size:22px">информационные сводки</text>
+<text x="1250" y="126" text-anchor="end" style="font-size:22px">A0</text>
+</g>
+<path d="M1020 135 V180 M255 180 H1785"/>
+<path d="M255 180 V220"/>
+<g data-node="A1"><rect x="60" y="220" width="390" height="105"/>
+<text x="255.0" y="279.5" text-anchor="middle" style="font-size:21px">Управлять источниками</text>
+<text x="440" y="316" text-anchor="end" style="font-size:21px">A1</text>
+</g>
+<path d="M255 325 V380 M85 380 H425"/>
+<path d="M85 380 V425"/>
+<g data-node="A11"><rect x="9" y="425" width="152" height="190"/>
+<text x="85.0" y="513.0" text-anchor="middle" style="font-size:18px">Просмотреть</text>
+<text x="85.0" y="535.0" text-anchor="middle" style="font-size:18px">источники</text>
+<text x="151" y="606" text-anchor="end" style="font-size:18px">A11</text>
+</g>
+<path d="M255 380 V425"/>
+<g data-node="A12"><rect x="179" y="425" width="152" height="190"/>
+<text x="255.0" y="513.0" text-anchor="middle" style="font-size:18px">Подключить</text>
+<text x="255.0" y="535.0" text-anchor="middle" style="font-size:18px">источник</text>
+<text x="321" y="606" text-anchor="end" style="font-size:18px">A12</text>
+</g>
+<path d="M255 615 V675 M85 675 H425"/>
+<path d="M85 675 V720"/>
+<g data-node="A121"><rect x="9" y="720" width="152" height="260"/>
+<text x="85.0" y="821.0" text-anchor="middle" style="font-size:18px">Запросить</text>
+<text x="85.0" y="843.0" text-anchor="middle" style="font-size:18px">список</text>
+<text x="85.0" y="865.0" text-anchor="middle" style="font-size:18px">инструментов</text>
+<text x="85.0" y="887.0" text-anchor="middle" style="font-size:18px">источника</text>
+<text x="151" y="971" text-anchor="end" style="font-size:18px">A121</text>
+</g>
+<path d="M255 675 V720"/>
+<g data-node="A122"><rect x="179" y="720" width="152" height="260"/>
+<text x="255.0" y="810.0" text-anchor="middle" style="font-size:18px">Проверить</text>
+<text x="255.0" y="832.0" text-anchor="middle" style="font-size:18px">инструменты</text>
+<text x="255.0" y="854.0" text-anchor="middle" style="font-size:18px">поиска и</text>
+<text x="255.0" y="876.0" text-anchor="middle" style="font-size:18px">получения</text>
+<text x="255.0" y="898.0" text-anchor="middle" style="font-size:18px">обновлений</text>
+<text x="321" y="971" text-anchor="end" style="font-size:18px">A122</text>
+</g>
+<path d="M425 675 V720"/>
+<g data-node="A123"><rect x="349" y="720" width="152" height="260"/>
+<text x="425.0" y="821.0" text-anchor="middle" style="font-size:18px">Подключить</text>
+<text x="425.0" y="843.0" text-anchor="middle" style="font-size:18px">источник к</text>
+<text x="425.0" y="865.0" text-anchor="middle" style="font-size:18px">агенту</text>
+<text x="425.0" y="887.0" text-anchor="middle" style="font-size:18px">пользователя</text>
+<text x="491" y="971" text-anchor="end" style="font-size:18px">A123</text>
+</g>
+<path d="M425 380 V425"/>
+<g data-node="A13"><rect x="349" y="425" width="152" height="190"/>
+<text x="425.0" y="513.0" text-anchor="middle" style="font-size:18px">Отключить</text>
+<text x="425.0" y="535.0" text-anchor="middle" style="font-size:18px">источник</text>
+<text x="491" y="606" text-anchor="end" style="font-size:18px">A13</text>
+</g>
+<path d="M765 180 V220"/>
+<g data-node="A2"><rect x="570" y="220" width="390" height="105"/>
+<text x="765.0" y="279.5" text-anchor="middle" style="font-size:21px">Управлять подписками</text>
+<text x="950" y="316" text-anchor="end" style="font-size:21px">A2</text>
+</g>
+<path d="M765 325 V380 M595 380 H935"/>
+<path d="M595 380 V425"/>
+<g data-node="A21"><rect x="519" y="425" width="152" height="190"/>
+<text x="595.0" y="502.0" text-anchor="middle" style="font-size:18px">Создать или</text>
+<text x="595.0" y="524.0" text-anchor="middle" style="font-size:18px">изменить</text>
+<text x="595.0" y="546.0" text-anchor="middle" style="font-size:18px">подписку</text>
+<text x="661" y="606" text-anchor="end" style="font-size:18px">A21</text>
+</g>
+<path d="M765 380 V425"/>
+<g data-node="A22"><rect x="689" y="425" width="152" height="190"/>
+<text x="765.0" y="491.0" text-anchor="middle" style="font-size:18px">Приостановить,</text>
+<text x="765.0" y="513.0" text-anchor="middle" style="font-size:18px">возобновить или</text>
+<text x="765.0" y="535.0" text-anchor="middle" style="font-size:18px">удалить</text>
+<text x="765.0" y="557.0" text-anchor="middle" style="font-size:18px">подписку</text>
+<text x="831" y="606" text-anchor="end" style="font-size:18px">A22</text>
+</g>
+<path d="M935 380 V425"/>
+<g data-node="A23"><rect x="859" y="425" width="152" height="190"/>
+<text x="935.0" y="513.0" text-anchor="middle" style="font-size:18px">Просмотреть</text>
+<text x="935.0" y="535.0" text-anchor="middle" style="font-size:18px">подписки</text>
+<text x="1001" y="606" text-anchor="end" style="font-size:18px">A23</text>
+</g>
+<path d="M1275 180 V220"/>
+<g data-node="A3"><rect x="1080" y="220" width="390" height="105"/>
+<text x="1275.0" y="279.5" text-anchor="middle" style="font-size:21px">Подготавливать информационные сводки</text>
+<text x="1460" y="316" text-anchor="end" style="font-size:21px">A3</text>
+</g>
+<path d="M1275 325 V380 M1105 380 H1445"/>
+<path d="M1105 380 V425"/>
+<g data-node="A31"><rect x="1029" y="425" width="152" height="190"/>
+<text x="1105.0" y="480.0" text-anchor="middle" style="font-size:18px">Начать</text>
+<text x="1105.0" y="502.0" text-anchor="middle" style="font-size:18px">подготовку</text>
+<text x="1105.0" y="524.0" text-anchor="middle" style="font-size:18px">информационной</text>
+<text x="1105.0" y="546.0" text-anchor="middle" style="font-size:18px">сводки по</text>
+<text x="1105.0" y="568.0" text-anchor="middle" style="font-size:18px">подписке</text>
+<text x="1171" y="606" text-anchor="end" style="font-size:18px">A31</text>
+</g>
+<path d="M1275 380 V425"/>
+<g data-node="A32"><rect x="1199" y="425" width="152" height="190"/>
+<text x="1275.0" y="480.0" text-anchor="middle" style="font-size:18px">Собрать</text>
+<text x="1275.0" y="502.0" text-anchor="middle" style="font-size:18px">информацию и</text>
+<text x="1275.0" y="524.0" text-anchor="middle" style="font-size:18px">сформировать</text>
+<text x="1275.0" y="546.0" text-anchor="middle" style="font-size:18px">информационную</text>
+<text x="1275.0" y="568.0" text-anchor="middle" style="font-size:18px">сводку</text>
+<text x="1341" y="606" text-anchor="end" style="font-size:18px">A32</text>
+</g>
+<path d="M1275 615 V675 M1105 675 H1445"/>
+<path d="M1105 675 V720"/>
+<g data-node="A321"><rect x="1029" y="720" width="152" height="260"/>
+<text x="1105.0" y="832.0" text-anchor="middle" style="font-size:18px">Получить</text>
+<text x="1105.0" y="854.0" text-anchor="middle" style="font-size:18px">сведения из</text>
+<text x="1105.0" y="876.0" text-anchor="middle" style="font-size:18px">источников</text>
+<text x="1171" y="971" text-anchor="end" style="font-size:18px">A321</text>
+</g>
+<path d="M1275 675 V720"/>
+<g data-node="A322"><rect x="1199" y="720" width="152" height="260"/>
+<text x="1275.0" y="821.0" text-anchor="middle" style="font-size:18px">Отобрать</text>
+<text x="1275.0" y="843.0" text-anchor="middle" style="font-size:18px">информацию по</text>
+<text x="1275.0" y="865.0" text-anchor="middle" style="font-size:18px">условиям</text>
+<text x="1275.0" y="887.0" text-anchor="middle" style="font-size:18px">подписки</text>
+<text x="1341" y="971" text-anchor="end" style="font-size:18px">A322</text>
+</g>
+<path d="M1445 675 V720"/>
+<g data-node="A323"><rect x="1369" y="720" width="152" height="260"/>
+<text x="1445.0" y="832.0" text-anchor="middle" style="font-size:18px">Сформировать</text>
+<text x="1445.0" y="854.0" text-anchor="middle" style="font-size:18px">информационную</text>
+<text x="1445.0" y="876.0" text-anchor="middle" style="font-size:18px">сводку</text>
+<text x="1511" y="971" text-anchor="end" style="font-size:18px">A323</text>
+</g>
+<path d="M1445 380 V425"/>
+<g data-node="A33"><rect x="1369" y="425" width="152" height="190"/>
+<text x="1445.0" y="491.0" text-anchor="middle" style="font-size:18px">Сохранить и</text>
+<text x="1445.0" y="513.0" text-anchor="middle" style="font-size:18px">предоставить</text>
+<text x="1445.0" y="535.0" text-anchor="middle" style="font-size:18px">информационную</text>
+<text x="1445.0" y="557.0" text-anchor="middle" style="font-size:18px">сводку</text>
+<text x="1511" y="606" text-anchor="end" style="font-size:18px">A33</text>
+</g>
+<path d="M1785 180 V220"/>
+<g data-node="A4"><rect x="1590" y="220" width="390" height="105"/>
+<text x="1785.0" y="267.0" text-anchor="middle" style="font-size:21px">Предоставлять историю сводок и</text>
+<text x="1785.0" y="292.0" text-anchor="middle" style="font-size:21px">историю диалога</text>
+<text x="1970" y="316" text-anchor="end" style="font-size:21px">A4</text>
+</g>
+<path d="M1785 325 V380 M1615 380 H1955"/>
+<path d="M1615 380 V425"/>
+<g data-node="A41"><rect x="1539" y="425" width="152" height="190"/>
+<text x="1615.0" y="491.0" text-anchor="middle" style="font-size:18px">Просмотреть</text>
+<text x="1615.0" y="513.0" text-anchor="middle" style="font-size:18px">историю сводок</text>
+<text x="1615.0" y="535.0" text-anchor="middle" style="font-size:18px">и историю</text>
+<text x="1615.0" y="557.0" text-anchor="middle" style="font-size:18px">диалога</text>
+<text x="1681" y="606" text-anchor="end" style="font-size:18px">A41</text>
+</g>
+<path d="M1785 380 V425"/>
+<g data-node="A42"><rect x="1709" y="425" width="152" height="190"/>
+<text x="1785.0" y="502.0" text-anchor="middle" style="font-size:18px">Получить ответ</text>
+<text x="1785.0" y="524.0" text-anchor="middle" style="font-size:18px">по истории</text>
+<text x="1785.0" y="546.0" text-anchor="middle" style="font-size:18px">сводок</text>
+<text x="1851" y="606" text-anchor="end" style="font-size:18px">A42</text>
+</g>
+<path d="M1955 380 V425"/>
+<g data-node="A43"><rect x="1879" y="425" width="152" height="190"/>
+<text x="1955.0" y="502.0" text-anchor="middle" style="font-size:18px">Получить</text>
+<text x="1955.0" y="524.0" text-anchor="middle" style="font-size:18px">подробности</text>
+<text x="1955.0" y="546.0" text-anchor="middle" style="font-size:18px">пункта сводки</text>
+<text x="2021" y="606" text-anchor="end" style="font-size:18px">A43</text>
+</g>
+</svg>

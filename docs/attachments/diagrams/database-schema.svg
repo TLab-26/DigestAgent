@@ -1,0 +1,277 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1465" viewBox="0 0 1600 1465" role="img" aria-labelledby="title desc">
+<title id="title">Схема базы данных Дайджест-агента</title>
+<desc id="desc">Восемь таблиц, их поля, типы данных, первичные и внешние ключи. Связи показаны в нотации «воронья лапка».</desc>
+<style>text{font-family:Arial,Helvetica,sans-serif;fill:#111;font-size:16px}.edge{fill:none;stroke:#111;stroke-width:1.3}.table{fill:white;stroke:#111;stroke-width:1.4}.field{font-family:monospace;font-size:15px}.key{font-size:13px}</style>
+<rect width="1600" height="1465" fill="white"/>
+<g data-parent="users" data-child="mcp_servers" data-foreign-key="user_id" data-parent-cardinality="1" data-child-cardinality="0..n">
+<path class="edge" d="M580 92 L260 92 L260 320"/>
+<path class="edge" d="M572.0 99.0 L572.0 85.0"/>
+<path class="edge" d="M564.0 99.0 L564.0 85.0"/>
+<path class="edge" d="M253.0 320.0 L260.0 308.0"/>
+<path class="edge" d="M267.0 320.0 L260.0 308.0"/>
+<circle cx="260.0" cy="298.0" r="4.5" fill="white" stroke="#111" stroke-width="1.3"/>
+</g>
+<g data-parent="users" data-child="chat_sessions" data-foreign-key="user_id" data-parent-cardinality="1" data-child-cardinality="0..n">
+<path class="edge" d="M1020 92 L1340 92 L1340 320"/>
+<path class="edge" d="M1028.0 85.0 L1028.0 99.0"/>
+<path class="edge" d="M1036.0 85.0 L1036.0 99.0"/>
+<path class="edge" d="M1333.0 320.0 L1340.0 308.0"/>
+<path class="edge" d="M1347.0 320.0 L1340.0 308.0"/>
+<circle cx="1340.0" cy="298.0" r="4.5" fill="white" stroke="#111" stroke-width="1.3"/>
+</g>
+<g data-parent="users" data-child="schedules" data-foreign-key="user_id" data-parent-cardinality="1" data-child-cardinality="0..n">
+<path class="edge" d="M800 189 L800 320"/>
+<path class="edge" d="M807.0 197.0 L793.0 197.0"/>
+<path class="edge" d="M807.0 205.0 L793.0 205.0"/>
+<path class="edge" d="M793.0 320.0 L800.0 308.0"/>
+<path class="edge" d="M807.0 320.0 L800.0 308.0"/>
+<circle cx="800.0" cy="298.0" r="4.5" fill="white" stroke="#111" stroke-width="1.3"/>
+</g>
+<g data-parent="users" data-child="digests" data-foreign-key="user_id" data-parent-cardinality="1" data-child-cardinality="0..n">
+<path class="edge" d="M1020 135 L1070 135 L1070 910 L1020 910"/>
+<path class="edge" d="M1028.0 128.0 L1028.0 142.0"/>
+<path class="edge" d="M1036.0 128.0 L1036.0 142.0"/>
+<path class="edge" d="M1020.0 903.0 L1032.0 910.0"/>
+<path class="edge" d="M1020.0 917.0 L1032.0 910.0"/>
+<circle cx="1042.0" cy="910.0" r="4.5" fill="white" stroke="#111" stroke-width="1.3"/>
+</g>
+<g data-parent="users" data-child="digest_chunks" data-foreign-key="user_id" data-parent-cardinality="1" data-child-cardinality="0..n">
+<path class="edge" d="M1020 165 L1095 165 L1095 1315 L1020 1315"/>
+<path class="edge" d="M1028.0 158.0 L1028.0 172.0"/>
+<path class="edge" d="M1036.0 158.0 L1036.0 172.0"/>
+<path class="edge" d="M1020.0 1308.0 L1032.0 1315.0"/>
+<path class="edge" d="M1020.0 1322.0 L1032.0 1315.0"/>
+<circle cx="1042.0" cy="1315.0" r="4.5" fill="white" stroke="#111" stroke-width="1.3"/>
+</g>
+<g data-parent="mcp_servers" data-child="schedule_mcp_servers" data-foreign-key="mcp_server_id" data-parent-cardinality="1" data-child-cardinality="0..n">
+<path class="edge" d="M260 614 L260 800"/>
+<path class="edge" d="M267.0 622.0 L253.0 622.0"/>
+<path class="edge" d="M267.0 630.0 L253.0 630.0"/>
+<path class="edge" d="M253.0 800.0 L260.0 788.0"/>
+<path class="edge" d="M267.0 800.0 L260.0 788.0"/>
+<circle cx="260.0" cy="778.0" r="4.5" fill="white" stroke="#111" stroke-width="1.3"/>
+</g>
+<g data-parent="schedules" data-child="schedule_mcp_servers" data-foreign-key="schedule_id" data-parent-cardinality="1" data-child-cardinality="0..n">
+<path class="edge" d="M580 560 L520 560 L520 860 L480 860"/>
+<path class="edge" d="M572.0 567.0 L572.0 553.0"/>
+<path class="edge" d="M564.0 567.0 L564.0 553.0"/>
+<path class="edge" d="M480.0 853.0 L492.0 860.0"/>
+<path class="edge" d="M480.0 867.0 L492.0 860.0"/>
+<circle cx="502.0" cy="860.0" r="4.5" fill="white" stroke="#111" stroke-width="1.3"/>
+</g>
+<g data-parent="schedules" data-child="digests" data-foreign-key="schedule_id" data-parent-cardinality="0..1" data-child-cardinality="0..n">
+<path class="edge" d="M800 641 L800 800"/>
+<path class="edge" d="M807.0 649.0 L793.0 649.0"/>
+<circle cx="800.0" cy="663.0" r="4.5" fill="white" stroke="#111" stroke-width="1.3"/>
+<path class="edge" d="M793.0 800.0 L800.0 788.0"/>
+<path class="edge" d="M807.0 800.0 L800.0 788.0"/>
+<circle cx="800.0" cy="778.0" r="4.5" fill="white" stroke="#111" stroke-width="1.3"/>
+</g>
+<g data-parent="chat_sessions" data-child="chat_messages" data-foreign-key="session_id" data-parent-cardinality="1" data-child-cardinality="0..n">
+<path class="edge" d="M1340 506 L1340 800"/>
+<path class="edge" d="M1347.0 514.0 L1333.0 514.0"/>
+<path class="edge" d="M1347.0 522.0 L1333.0 522.0"/>
+<path class="edge" d="M1333.0 800.0 L1340.0 788.0"/>
+<path class="edge" d="M1347.0 800.0 L1340.0 788.0"/>
+<circle cx="1340.0" cy="778.0" r="4.5" fill="white" stroke="#111" stroke-width="1.3"/>
+</g>
+<g data-parent="digests" data-child="digest_chunks" data-foreign-key="digest_id" data-parent-cardinality="1" data-child-cardinality="0..n">
+<path class="edge" d="M800 1013 L800 1200"/>
+<path class="edge" d="M807.0 1021.0 L793.0 1021.0"/>
+<path class="edge" d="M807.0 1029.0 L793.0 1029.0"/>
+<path class="edge" d="M793.0 1200.0 L800.0 1188.0"/>
+<path class="edge" d="M807.0 1200.0 L800.0 1188.0"/>
+<circle cx="800.0" cy="1178.0" r="4.5" fill="white" stroke="#111" stroke-width="1.3"/>
+</g>
+<g data-table="users"><rect class="table" x="580" y="30" width="440" height="159"/>
+<text x="592" y="57" style="font-size:18px">users</text>
+<path class="edge" d="M580 73 H1020"/>
+<text x="590" y="96" class="key">PK</text>
+<text x="646" y="96" class="field">id</text>
+<text x="854" y="96" class="field">bigint</text>
+<text x="590" y="123" class="key"></text>
+<text x="646" y="123" class="field">username</text>
+<text x="854" y="123" class="field">varchar(100)</text>
+<text x="590" y="150" class="key"></text>
+<text x="646" y="150" class="field">timezone</text>
+<text x="854" y="150" class="field">varchar(64)</text>
+<text x="590" y="177" class="key"></text>
+<text x="646" y="177" class="field">created_at</text>
+<text x="854" y="177" class="field">timestamptz</text>
+</g>
+<g data-table="mcp_servers"><rect class="table" x="40" y="320" width="440" height="294"/>
+<text x="52" y="347" style="font-size:18px">mcp_servers</text>
+<path class="edge" d="M40 363 H480"/>
+<text x="50" y="386" class="key">PK</text>
+<text x="106" y="386" class="field">id</text>
+<text x="314" y="386" class="field">bigint</text>
+<text x="50" y="413" class="key">FK</text>
+<text x="106" y="413" class="field">user_id</text>
+<text x="314" y="413" class="field">bigint</text>
+<text x="50" y="440" class="key"></text>
+<text x="106" y="440" class="field">name</text>
+<text x="314" y="440" class="field">varchar(100)</text>
+<text x="50" y="467" class="key"></text>
+<text x="106" y="467" class="field">url</text>
+<text x="314" y="467" class="field">varchar(2048)</text>
+<text x="50" y="494" class="key"></text>
+<text x="106" y="494" class="field">api_key</text>
+<text x="314" y="494" class="field">varchar(512)</text>
+<text x="462" y="494" class="key">*</text>
+<text x="50" y="521" class="key"></text>
+<text x="106" y="521" class="field">tools_schema</text>
+<text x="314" y="521" class="field">jsonb</text>
+<text x="462" y="521" class="key">*</text>
+<text x="50" y="548" class="key"></text>
+<text x="106" y="548" class="field">status</text>
+<text x="314" y="548" class="field">mcp_status</text>
+<text x="50" y="575" class="key"></text>
+<text x="106" y="575" class="field">created_at</text>
+<text x="314" y="575" class="field">timestamptz</text>
+<text x="50" y="602" class="key"></text>
+<text x="106" y="602" class="field">updated_at</text>
+<text x="314" y="602" class="field">timestamptz</text>
+</g>
+<g data-table="chat_sessions"><rect class="table" x="1120" y="320" width="440" height="186"/>
+<text x="1132" y="347" style="font-size:18px">chat_sessions</text>
+<path class="edge" d="M1120 363 H1560"/>
+<text x="1130" y="386" class="key">PK</text>
+<text x="1186" y="386" class="field">id</text>
+<text x="1394" y="386" class="field">bigint</text>
+<text x="1130" y="413" class="key">FK</text>
+<text x="1186" y="413" class="field">user_id</text>
+<text x="1394" y="413" class="field">bigint</text>
+<text x="1130" y="440" class="key"></text>
+<text x="1186" y="440" class="field">title</text>
+<text x="1394" y="440" class="field">varchar(255)</text>
+<text x="1130" y="467" class="key"></text>
+<text x="1186" y="467" class="field">created_at</text>
+<text x="1394" y="467" class="field">timestamptz</text>
+<text x="1130" y="494" class="key"></text>
+<text x="1186" y="494" class="field">updated_at</text>
+<text x="1394" y="494" class="field">timestamptz</text>
+</g>
+<g data-table="chat_messages"><rect class="table" x="1120" y="800" width="440" height="240"/>
+<text x="1132" y="827" style="font-size:18px">chat_messages</text>
+<path class="edge" d="M1120 843 H1560"/>
+<text x="1130" y="866" class="key">PK</text>
+<text x="1186" y="866" class="field">id</text>
+<text x="1394" y="866" class="field">bigint</text>
+<text x="1130" y="893" class="key">FK</text>
+<text x="1186" y="893" class="field">session_id</text>
+<text x="1394" y="893" class="field">bigint</text>
+<text x="1130" y="920" class="key"></text>
+<text x="1186" y="920" class="field">role</text>
+<text x="1394" y="920" class="field">message_role</text>
+<text x="1130" y="947" class="key"></text>
+<text x="1186" y="947" class="field">content</text>
+<text x="1394" y="947" class="field">text</text>
+<text x="1542" y="947" class="key">*</text>
+<text x="1130" y="974" class="key"></text>
+<text x="1186" y="974" class="field">tool_calls</text>
+<text x="1394" y="974" class="field">jsonb</text>
+<text x="1542" y="974" class="key">*</text>
+<text x="1130" y="1001" class="key"></text>
+<text x="1186" y="1001" class="field">tool_call_id</text>
+<text x="1394" y="1001" class="field">varchar(128)</text>
+<text x="1542" y="1001" class="key">*</text>
+<text x="1130" y="1028" class="key"></text>
+<text x="1186" y="1028" class="field">created_at</text>
+<text x="1394" y="1028" class="field">timestamptz</text>
+</g>
+<g data-table="schedules"><rect class="table" x="580" y="320" width="440" height="321"/>
+<text x="592" y="347" style="font-size:18px">schedules</text>
+<path class="edge" d="M580 363 H1020"/>
+<text x="590" y="386" class="key">PK</text>
+<text x="646" y="386" class="field">id</text>
+<text x="854" y="386" class="field">bigint</text>
+<text x="590" y="413" class="key">FK</text>
+<text x="646" y="413" class="field">user_id</text>
+<text x="854" y="413" class="field">bigint</text>
+<text x="590" y="440" class="key"></text>
+<text x="646" y="440" class="field">title</text>
+<text x="854" y="440" class="field">varchar(255)</text>
+<text x="590" y="467" class="key"></text>
+<text x="646" y="467" class="field">cron_expression</text>
+<text x="854" y="467" class="field">varchar(100)</text>
+<text x="590" y="494" class="key"></text>
+<text x="646" y="494" class="field">is_active</text>
+<text x="854" y="494" class="field">boolean</text>
+<text x="590" y="521" class="key"></text>
+<text x="646" y="521" class="field">prompt_template</text>
+<text x="854" y="521" class="field">text</text>
+<text x="590" y="548" class="key"></text>
+<text x="646" y="548" class="field">last_run_at</text>
+<text x="854" y="548" class="field">timestamptz</text>
+<text x="1002" y="548" class="key">*</text>
+<text x="590" y="575" class="key"></text>
+<text x="646" y="575" class="field">next_run_at</text>
+<text x="854" y="575" class="field">timestamptz</text>
+<text x="1002" y="575" class="key">*</text>
+<text x="590" y="602" class="key"></text>
+<text x="646" y="602" class="field">locked_until</text>
+<text x="854" y="602" class="field">timestamptz</text>
+<text x="1002" y="602" class="key">*</text>
+<text x="590" y="629" class="key"></text>
+<text x="646" y="629" class="field">created_at</text>
+<text x="854" y="629" class="field">timestamptz</text>
+</g>
+<g data-table="schedule_mcp_servers"><rect class="table" x="40" y="800" width="440" height="105"/>
+<text x="52" y="827" style="font-size:18px">schedule_mcp_servers</text>
+<path class="edge" d="M40 843 H480"/>
+<text x="50" y="866" class="key">PK, FK</text>
+<text x="106" y="866" class="field">schedule_id</text>
+<text x="314" y="866" class="field">bigint</text>
+<text x="50" y="893" class="key">PK, FK</text>
+<text x="106" y="893" class="field">mcp_server_id</text>
+<text x="314" y="893" class="field">bigint</text>
+</g>
+<g data-table="digests"><rect class="table" x="580" y="800" width="440" height="213"/>
+<text x="592" y="827" style="font-size:18px">digests</text>
+<path class="edge" d="M580 843 H1020"/>
+<text x="590" y="866" class="key">PK</text>
+<text x="646" y="866" class="field">id</text>
+<text x="854" y="866" class="field">bigint</text>
+<text x="590" y="893" class="key">FK</text>
+<text x="646" y="893" class="field">schedule_id</text>
+<text x="854" y="893" class="field">bigint</text>
+<text x="1002" y="893" class="key">*</text>
+<text x="590" y="920" class="key">FK</text>
+<text x="646" y="920" class="field">user_id</text>
+<text x="854" y="920" class="field">bigint</text>
+<text x="590" y="947" class="key"></text>
+<text x="646" y="947" class="field">title</text>
+<text x="854" y="947" class="field">varchar(255)</text>
+<text x="590" y="974" class="key"></text>
+<text x="646" y="974" class="field">content</text>
+<text x="854" y="974" class="field">text</text>
+<text x="590" y="1001" class="key"></text>
+<text x="646" y="1001" class="field">created_at</text>
+<text x="854" y="1001" class="field">timestamptz</text>
+</g>
+<g data-table="digest_chunks"><rect class="table" x="580" y="1200" width="440" height="240"/>
+<text x="592" y="1227" style="font-size:18px">digest_chunks</text>
+<path class="edge" d="M580 1243 H1020"/>
+<text x="590" y="1266" class="key">PK</text>
+<text x="646" y="1266" class="field">id</text>
+<text x="854" y="1266" class="field">bigint</text>
+<text x="590" y="1293" class="key">FK</text>
+<text x="646" y="1293" class="field">digest_id</text>
+<text x="854" y="1293" class="field">bigint</text>
+<text x="590" y="1320" class="key">FK</text>
+<text x="646" y="1320" class="field">user_id</text>
+<text x="854" y="1320" class="field">bigint</text>
+<text x="590" y="1347" class="key"></text>
+<text x="646" y="1347" class="field">chunk_index</text>
+<text x="854" y="1347" class="field">int</text>
+<text x="590" y="1374" class="key"></text>
+<text x="646" y="1374" class="field">chunk_text</text>
+<text x="854" y="1374" class="field">text</text>
+<text x="590" y="1401" class="key"></text>
+<text x="646" y="1401" class="field">embedding</text>
+<text x="854" y="1401" class="field">vector(1024)</text>
+<text x="590" y="1428" class="key"></text>
+<text x="646" y="1428" class="field">created_at</text>
+<text x="854" y="1428" class="field">timestamptz</text>
+</g>
+</svg>
