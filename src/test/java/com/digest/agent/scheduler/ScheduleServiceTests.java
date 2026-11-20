@@ -1,0 +1,156 @@
+package com.digest.agent.scheduler;
+
+import com.digest.agent.domain.entity.McpServer;
+import com.digest.agent.domain.entity.Schedule;
+import com.digest.agent.domain.entity.User;
+import com.digest.agent.domain.exception.InvalidScheduleCronException;
+import com.digest.agent.domain.repository.McpServerRepository;
+import com.digest.agent.domain.repository.ScheduleRepository;
+import com.digest.agent.domain.repository.UserRepository;
+import org.junit.jupiter.api.Test;
+
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+class ScheduleServiceTests {
+
+    private final ScheduleRepository scheduleRepository = mock(ScheduleRepository.class);
+    private final UserRepository userRepository = mock(UserRepository.class);
+    private final McpServerRepository mcpServerRepository = mock(McpServerRepository.class);
+    private final ScheduleCalculator scheduleCalculator = new ScheduleCalculator();
+    private final ScheduleService service = new ScheduleService(
+            scheduleRepository, userRepository, mcpServerRepository, scheduleCalculator
+    );
+
+    private User user(Long id, String timezone) {
+        return User.builder()
+                .id(id)
+                .username("dev")
+                .timezone(timezone)
+                .build();
+    }
+
+    @Test
+    void createScheduleComputesNextRunInUserTimezoneAndBindsMcpServers() {
+        User user = user(1L, "Europe/Samara");
+        McpServer jira = McpServer.builder().id(10L).user(user).name("Jira").url("https://jira.local").build();
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(mcpServerRepository.findByUserIdAndIdIn(1L, Set.of(10L))).thenReturn(List.of(jira));
+        when(scheduleRepository.save(any(Schedule.class))).thenAnswer(inv -> {
+            Schedule saved = inv.getArgument(0);
+            saved.setId(42L);
+            return saved;
+        });
+
+        Schedule created = service.createSchedule(
+                1L,
+                "  Утренний дайджест  ",
+                "0 0 9 * * *",
+                "  Собери задачи без повторов  ",
+                List.of(10L, 10L)
+        );
+
+        assertEquals(42L, created.getId());
+        assertEquals("Утренний дайджест", created.getTitle());
+        assertEquals("0 0 9 * * *", created.getCronExpression());
+        assertEquals("Собери задачи без повторов", created.getPromptTemplate());
+        assertTrue(created.isActive());
+        assertNotNull(created.getNextRunAt());
+        assertEquals(9, created.getNextRunAt().atZone(ZoneId.of("Europe/Samara")).getHour());
+        assertEquals(Set.of(jira), created.getMcpServers());
+        verify(scheduleRepository).save(any(Schedule.class));
+    }
+
+    @Test
+    void createScheduleRejectsInvalidAndImpossibleCron() {
+        User user = user(1L, "Europe/Moscow");
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+
+        assertThrows(InvalidScheduleCronException.class, () ->
+                service.createSchedule(1L, "Title", "0 9 * * *", "Prompt", null));
+        assertThrows(InvalidScheduleCronException.class, () ->
+                service.createSchedule(1L, "Title", "0 0 0 30 2 *", "Prompt", null));
+
+        verify(scheduleRepository, never()).save(any());
+    }
+
+    @Test
+    void createScheduleRejectsBlankFieldsAndForeignMcpServers() {
+        User user = user(1L, "Europe/Moscow");
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(mcpServerRepository.findByUserIdAndIdIn(1L, Set.of(10L, 99L)))
+                .thenReturn(List.of(McpServer.builder().id(10L).user(user).name("Jira").url("https://jira.local").build()));
+
+        assertThrows(IllegalArgumentException.class, () ->
+                service.createSchedule(1L, "   ", "0 0 9 * * *", "Prompt", null));
+        assertThrows(IllegalArgumentException.class, () ->
+                service.createSchedule(1L, "Title", "0 0 9 * * *", "", null));
+
+        IllegalArgumentException foreignServerError = assertThrows(IllegalArgumentException.class, () ->
+                service.createSchedule(1L, "Title", "0 0 9 * * *", "Prompt", List.of(10L, 99L)));
+        assertTrue(foreignServerError.getMessage().contains("99"));
+        verify(scheduleRepository, never()).save(any());
+    }
+
+    @Test
+    void listActiveSchedulesReturnsActiveSchedulesForUser() {
+        Schedule active = Schedule.builder().id(5L).title("Active").isActive(true).build();
+        when(scheduleRepository.findByUserIdAndIsActiveTrueOrderByNextRunAtAscIdAsc(1L))
+                .thenReturn(List.of(active));
+
+        List<Schedule> result = service.listActiveSchedules(1L);
+
+        assertEquals(List.of(active), result);
+    }
+
+    @Test
+    void updateScheduleModifiesProvidedFieldsAndRecalculatesNextRun() {
+        User user = user(1L, "Europe/Samara");
+        Instant oldNextRun = Instant.parse("2025-01-01T05:00:00Z");
+        Schedule existing = Schedule.builder()
+                .id(7L)
+                .user(user)
+                .title("Old title")
+                .cronExpression("0 0 9 * * *")
+                .promptTemplate("Old prompt")
+                .isActive(false)
+                .nextRunAt(oldNextRun)
+                .mcpServers(new HashSet<>())
+                .build();
+
+        McpServer git = McpServer.builder().id(20L).user(user).name("GitLab").url("https://git.local").build();
+        when(scheduleRepository.findByIdAndUserId(7L, 1L)).thenReturn(Optional.of(existing));
+        when(mcpServerRepository.findByUserIdAndIdIn(1L, Set.of(20L))).thenReturn(List.of(git));
+        when(scheduleRepository.save(any(Schedule.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Schedule updated = service.updateSchedule(
+                1L, 7L, "New title", "0 30 8 * * *", "New prompt", true, List.of(20L)
+        );
+
+        assertEquals("New title", updated.getTitle());
+        assertEquals("0 30 8 * * *", updated.getCronExpression());
+        assertEquals("New prompt", updated.getPromptTemplate());
+        assertTrue(updated.isActive());
+        assertEquals(Set.of(git), updated.getMcpServers());
+        assertNotEquals(oldNextRun, updated.getNextRunAt());
+        assertEquals(8, updated.getNextRunAt().atZone(ZoneId.of("Europe/Samara")).getHour());
+        assertEquals(30, updated.getNextRunAt().atZone(ZoneId.of("Europe/Samara")).getMinute());
+    }
+
+    @Test
+    void updateScheduleRejectsMissingOrForeignSchedule() {
+        when(scheduleRepository.findByIdAndUserId(99L, 1L)).thenReturn(Optional.empty());
+
+        assertThrows(IllegalArgumentException.class, () ->
+                service.updateSchedule(1L, 99L, "Title", null, null, null, null));
+        verify(scheduleRepository, never()).save(any());
+    }
+}
