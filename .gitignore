@@ -47,3 +47,6 @@ Desktop.ini
 
 # Local analysis workflow instructions
 /materials/AGENTS.md
+
+# Local assistant workspace
+/.gigatool/
