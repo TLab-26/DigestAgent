@@ -63,7 +63,7 @@
     <path d="M819 343 H311" stroke="#344b65" stroke-width="1.55" stroke-dasharray="5 4" marker-end="url(#open)"/>
     <text x="565.0" y="334" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">digestId, запись зафиксирована</text>
     <path d="M311 382 H552" stroke="#344b65" stroke-width="1.55" marker-end="url(#call)"/>
-    <text x="431.5" y="373" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Индексировать(digestId)</text>
+    <text x="431.5" y="373" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Индексировать(digestId, userId)</text>
     <path d="M562 421 H819" stroke="#344b65" stroke-width="1.55" marker-end="url(#call)"/>
     <text x="690.5" y="412" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Прочитать выпуск</text>
     <path d="M819 459 H562" stroke="#344b65" stroke-width="1.55" stroke-dasharray="5 4" marker-end="url(#open)"/>
