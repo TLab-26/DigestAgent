@@ -1,11 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1070" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1023" role="img" aria-labelledby="title desc">
   <title id="title">Индексация сводки и запись эмбеддингов</title>
   <desc id="desc">После векторизации сервис записывает первые фрагменты выпуска или заменяет прежний набор при переиндексации. Обе ветки выполняются одной транзакцией.</desc>
   <defs>
     <marker id="call" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 10 5 0 10z" fill="#344b65"/></marker>
     <marker id="open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 9 5 1 9" fill="none" stroke="#344b65" stroke-width="1.5"/></marker>
   </defs>
-  <rect width="1000" height="1070" fill="#fff"/>
+  <rect width="1000" height="1023" fill="#fff"/>
   <g font-family="Arial, sans-serif" fill="#162a40">
     <text x="24" y="34" text-anchor="start" font-size="22" font-weight="700">Индексация сводки и запись эмбеддингов</text>
     <path d="M62 101 V1004" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 5"/>
@@ -76,12 +76,12 @@
     <text x="626.5" y="609" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Векторы</text>
     <text x="575" y="678" font-size="13" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">[фрагментов выпуска ещё нет]</text>
     <path d="M562 710 H819" stroke="#344b65" stroke-width="1.55" marker-end="url(#call)"/>
-    <text x="690.5" y="701" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Записать фрагменты и векторы¹</text>
+    <text x="690.5" y="701" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Записать фрагменты и векторы</text>
     <path d="M819 740 H562" stroke="#344b65" stroke-width="1.55" stroke-dasharray="5 4" marker-end="url(#open)"/>
     <text x="690.5" y="731" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Запись зафиксирована</text>
     <text x="575" y="779" font-size="13" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">[прежние фрагменты устарели]</text>
     <path d="M562 806 H819" stroke="#344b65" stroke-width="1.55" marker-end="url(#call)"/>
-    <text x="690.5" y="797" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Заменить фрагменты и векторы¹</text>
+    <text x="690.5" y="797" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Заменить фрагменты и векторы</text>
     <path d="M819 836 H562" stroke="#344b65" stroke-width="1.55" stroke-dasharray="5 4" marker-end="url(#open)"/>
     <text x="690.5" y="827" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Запись зафиксирована</text>
     <path d="M552 901 H311" stroke="#344b65" stroke-width="1.55" stroke-dasharray="5 4" marker-end="url(#open)"/>
@@ -90,6 +90,5 @@
     <text x="243.5" y="922" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Сводка</text>
     <path d="M176 961 H62" stroke="#344b65" stroke-width="1.55" marker-end="url(#open)"/>
     <text x="119.0" y="952" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Текст сводки</text>
-    <text x="24" y="1032" text-anchor="start" font-size="14">¹ В обеих ветках сервис сверяет версию текста и обновляет метки в digests в той же транзакции.</text>
   </g>
 </svg>
