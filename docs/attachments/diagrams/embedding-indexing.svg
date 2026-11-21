@@ -67,7 +67,7 @@
     <path d="M562 421 H819" stroke="#344b65" stroke-width="1.55" marker-end="url(#call)"/>
     <text x="690.5" y="412" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Прочитать выпуск</text>
     <path d="M819 459 H562" stroke="#344b65" stroke-width="1.55" stroke-dasharray="5 4" marker-end="url(#open)"/>
-    <text x="690.5" y="450" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Текст и метки индекса</text>
+    <text x="690.5" y="450" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Текст и хеш индексации</text>
     <text x="571" y="502" text-anchor="start" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Разделить текст на фрагменты</text>
     <text x="577" y="545" text-anchor="start" font-size="13" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">[по пакетам]</text>
     <path d="M562 580 H691" stroke="#344b65" stroke-width="1.55" marker-end="url(#call)"/>
