@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 903" role="img" aria-labelledby="title desc">
   <title id="title">Запись новой сводки и эмбеддингов</title>
-  <desc id="desc">Основной сценарий. Сервисы имеют линии жизни и интервалы выполнения. После векторизации сервис заменяет индекс в PostgreSQL одной транзакцией.</desc>
+  <desc id="desc">Основной сценарий. Сервисы имеют линии жизни и интервалы выполнения. После векторизации сервис сохраняет фрагменты новой сводки в PostgreSQL одной транзакцией.</desc>
   <defs>
     <marker id="call" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 10 5 0 10z" fill="#344b65"/></marker>
     <marker id="open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 9 5 1 9" fill="none" stroke="#344b65" stroke-width="1.5"/></marker>
@@ -70,7 +70,7 @@
     <path d="M691 618 H562" stroke="#344b65" stroke-width="1.55" stroke-dasharray="5 4" marker-end="url(#open)"/>
     <text x="626.5" y="609" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Векторы</text>
     <path d="M562 689 H819" stroke="#344b65" stroke-width="1.55" marker-end="url(#call)"/>
-    <text x="690.5" y="680" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Заменить индекс одной транзакцией¹</text>
+    <text x="690.5" y="680" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Записать фрагменты и векторы¹</text>
     <path d="M819 729 H562" stroke="#344b65" stroke-width="1.55" stroke-dasharray="5 4" marker-end="url(#open)"/>
     <text x="690.5" y="720" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Запись зафиксирована</text>
     <path d="M552 759 H311" stroke="#344b65" stroke-width="1.55" stroke-dasharray="5 4" marker-end="url(#open)"/>
@@ -79,6 +79,6 @@
     <text x="243.5" y="780" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Сводка</text>
     <path d="M176 819 H62" stroke="#344b65" stroke-width="1.55" marker-end="url(#open)"/>
     <text x="119.0" y="810" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Текст сводки</text>
-    <text x="24" y="870" text-anchor="start" font-size="14">¹ Под блокировкой выпуска сверить версию текста, записать векторы в digest_chunks и метки в digests.</text>
+    <text x="24" y="870" text-anchor="start" font-size="14">¹ В одной транзакции сверить версию текста, записать фрагменты и векторы в digest_chunks, обновить метки в digests.</text>
   </g>
 </svg>
