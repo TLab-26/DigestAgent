@@ -1,54 +1,55 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1023" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1285" role="img" aria-labelledby="title desc">
   <title id="title">Индексация сводки и запись эмбеддингов</title>
-  <desc id="desc">После векторизации сервис записывает первые фрагменты выпуска или заменяет прежний набор при переиндексации. Обе ветки выполняются одной транзакцией.</desc>
+  <desc id="desc">Индексатор запоминает SHA-256 исходного текста и перед записью сравнивает его с SHA-256 текущего текста под блокировкой.</desc>
   <defs>
     <marker id="call" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 10 5 0 10z" fill="#344b65"/></marker>
     <marker id="open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 9 5 1 9" fill="none" stroke="#344b65" stroke-width="1.5"/></marker>
   </defs>
-  <rect width="1000" height="1023" fill="#fff"/>
+  <rect width="1000" height="1285" fill="#fff"/>
   <g font-family="Arial, sans-serif" fill="#162a40">
     <text x="24" y="34" text-anchor="start" font-size="22" font-weight="700">Индексация сводки и запись эмбеддингов</text>
-    <path d="M62 101 V1004" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 5"/>
+    <path d="M62 101 V1264" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 5"/>
     <rect x="6.0" y="55" width="112" height="46" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
     <text x="62" y="83.0" text-anchor="middle" font-size="14" font-weight="700">Пользователь</text>
-    <path d="M181 101 V1004" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 5"/>
+    <path d="M181 101 V1264" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 5"/>
     <rect x="127.0" y="55" width="108" height="46" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
     <text x="181" y="83.0" text-anchor="middle" font-size="14" font-weight="700">Агент</text>
-    <path d="M306 101 V1004" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 5"/>
+    <path d="M306 101 V1264" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 5"/>
     <rect x="248.0" y="55" width="116" height="46" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
     <text x="306" y="74.5" text-anchor="middle" font-size="14" font-weight="700">Генератор</text>
     <text x="306" y="91.5" text-anchor="middle" font-size="14">сводок</text>
-    <path d="M429 101 V1004" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 5"/>
+    <path d="M429 101 V1264" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 5"/>
     <rect x="371.0" y="55" width="116" height="46" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
     <text x="429" y="74.5" text-anchor="middle" font-size="14" font-weight="700">Источники</text>
     <text x="429" y="91.5" text-anchor="middle" font-size="14">MCP</text>
-    <path d="M557 101 V1004" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 5"/>
+    <path d="M557 101 V1264" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 5"/>
     <rect x="497.0" y="55" width="120" height="46" rx="4" fill="#eaf3ff" stroke="#839ab3"/>
     <text x="557" y="74.5" text-anchor="middle" font-size="14" font-weight="700">Сервис</text>
     <text x="557" y="91.5" text-anchor="middle" font-size="14">индексации</text>
-    <path d="M696 101 V1004" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 5"/>
+    <path d="M696 101 V1264" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 5"/>
     <rect x="637.0" y="55" width="118" height="46" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
     <text x="696" y="74.5" text-anchor="middle" font-size="14" font-weight="700">Embedding API</text>
     <text x="696" y="91.5" text-anchor="middle" font-size="14">OpenRouter</text>
-    <path d="M824 101 V1004" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 5"/>
+    <path d="M824 101 V1264" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 5"/>
     <rect x="770.5" y="55" width="107" height="46" rx="4" fill="#edf6f0" stroke="#839ab3"/>
     <text x="824" y="83.0" text-anchor="middle" font-size="14" font-weight="700">PostgreSQL</text>
     <rect x="487" y="529" width="274" height="112" fill="none" stroke="#839ab3"/>
     <path d="M487 552 H527 L539 529" fill="none" stroke="#839ab3"/>
     <text x="510" y="545" text-anchor="middle" font-size="13" font-weight="700">loop</text>
-    <rect x="493" y="658" width="412" height="192" fill="none" stroke="#839ab3"/>
-    <path d="M493 682 H528 L541 658" fill="none" stroke="#839ab3"/>
-    <path d="M493 755 H905" stroke="#839ab3" stroke-dasharray="5 4"/>
-    <text x="513" y="674" text-anchor="middle" font-size="13" font-weight="700">alt</text>
-    <rect x="176" y="128" width="10" height="833" fill="#dbeaff" stroke="#5278a0"/>
-    <rect x="301" y="165" width="10" height="766" fill="#dbeaff" stroke="#5278a0"/>
+    <rect x="493" y="790" width="423" height="341" fill="none" stroke="#839ab3"/>
+    <path d="M493 814 H528 L541 790" fill="none" stroke="#839ab3"/>
+    <path d="M493 849 H916 M493 905 H916 M493 961 H916 M493 1043 H916" stroke="#839ab3" stroke-dasharray="5 4"/>
+    <text x="513" y="806" text-anchor="middle" font-size="13" font-weight="700">alt</text>
+    <rect x="176" y="128" width="10" height="1088" fill="#dbeaff" stroke="#5278a0"/>
+    <rect x="301" y="165" width="10" height="1021" fill="#dbeaff" stroke="#5278a0"/>
     <rect x="424" y="204" width="10" height="38" fill="#dbeaff" stroke="#5278a0"/>
     <rect x="819" y="306" width="10" height="37" fill="#dbeaff" stroke="#5278a0"/>
-    <rect x="552" y="382" width="10" height="519" fill="#dbeaff" stroke="#5278a0"/>
+    <rect x="552" y="382" width="10" height="774" fill="#dbeaff" stroke="#5278a0"/>
     <rect x="819" y="421" width="10" height="38" fill="#dbeaff" stroke="#5278a0"/>
     <rect x="691" y="580" width="10" height="38" fill="#dbeaff" stroke="#5278a0"/>
-    <rect x="819" y="710" width="10" height="30" fill="#dbeaff" stroke="#5278a0"/>
-    <rect x="819" y="806" width="10" height="30" fill="#dbeaff" stroke="#5278a0"/>
+    <rect x="819" y="690" width="10" height="40" fill="#dbeaff" stroke="#5278a0"/>
+    <rect x="819" y="1006" width="10" height="26" fill="#dbeaff" stroke="#5278a0"/>
+    <rect x="819" y="1088" width="10" height="26" fill="#dbeaff" stroke="#5278a0"/>
     <path d="M62 128 H176" stroke="#344b65" stroke-width="1.55" marker-end="url(#open)"/>
     <text x="119.0" y="119" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Запрос сводки</text>
     <path d="M186 165 H301" stroke="#344b65" stroke-width="1.55" marker-end="url(#call)"/>
@@ -68,27 +69,41 @@
     <text x="690.5" y="412" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Прочитать выпуск</text>
     <path d="M819 459 H562" stroke="#344b65" stroke-width="1.55" stroke-dasharray="5 4" marker-end="url(#open)"/>
     <text x="690.5" y="450" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Текст и хеш индексации</text>
+    <text x="571" y="482" font-size="14" text-anchor="start" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Запомнить SHA-256 исходного текста</text>
     <text x="571" y="502" text-anchor="start" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Разделить текст на фрагменты</text>
     <text x="577" y="545" text-anchor="start" font-size="13" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">[для каждого пакета]</text>
     <path d="M562 580 H691" stroke="#344b65" stroke-width="1.55" marker-end="url(#call)"/>
     <text x="626.5" y="571" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">/embeddings</text>
     <path d="M691 618 H562" stroke="#344b65" stroke-width="1.55" stroke-dasharray="5 4" marker-end="url(#open)"/>
     <text x="626.5" y="609" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Векторы</text>
-    <text x="575" y="678" font-size="13" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">[фрагментов выпуска ещё нет]</text>
-    <path d="M562 710 H819" stroke="#344b65" stroke-width="1.55" marker-end="url(#call)"/>
-    <text x="690.5" y="701" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Записать фрагменты и векторы</text>
-    <path d="M819 740 H562" stroke="#344b65" stroke-width="1.55" stroke-dasharray="5 4" marker-end="url(#open)"/>
-    <text x="690.5" y="731" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Запись зафиксирована</text>
-    <text x="575" y="779" font-size="13" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">[прежние фрагменты устарели]</text>
-    <path d="M562 806 H819" stroke="#344b65" stroke-width="1.55" marker-end="url(#call)"/>
-    <text x="690.5" y="797" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Заменить фрагменты и векторы</text>
-    <path d="M819 836 H562" stroke="#344b65" stroke-width="1.55" stroke-dasharray="5 4" marker-end="url(#open)"/>
-    <text x="690.5" y="827" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Запись зафиксирована</text>
-    <path d="M552 901 H311" stroke="#344b65" stroke-width="1.55" stroke-dasharray="5 4" marker-end="url(#open)"/>
-    <text x="431.5" y="892" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">indexed</text>
-    <path d="M301 931 H186" stroke="#344b65" stroke-width="1.55" stroke-dasharray="5 4" marker-end="url(#open)"/>
-    <text x="243.5" y="922" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Сводка</text>
-    <path d="M176 961 H62" stroke="#344b65" stroke-width="1.55" marker-end="url(#open)"/>
-    <text x="119.0" y="952" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Текст сводки</text>
+    <text x="690.5" y="662" font-size="14" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Начать транзакцию</text>
+    <path d="M562 690 H819" stroke="#344b65" stroke-width="1.55" marker-end="url(#call)"/>
+    <text x="690.5" y="681" font-size="14" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Прочитать сводку под блокировкой</text>
+    <path d="M819 730 H562" stroke="#344b65" stroke-width="1.55" stroke-dasharray="5 4" marker-end="url(#open)"/>
+    <text x="690.5" y="721" font-size="14" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Текущий текст и хеш индекса</text>
+    <text x="571" y="751" font-size="14" text-anchor="start" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Если строка найдена, вычислить SHA-256 текущего текста</text>
+    <text x="571" y="770" font-size="14" text-anchor="start" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Сравнить с исходным хешем</text>
+    <text x="575" y="810" font-size="13" text-anchor="start" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">[строка сводки отсутствует]</text>
+    <text x="575" y="833" font-size="14" text-anchor="start" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Завершить без записи · NOT_FOUND</text>
+    <text x="575" y="869" font-size="13" text-anchor="start" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">[текущий хеш отличается от исходного]</text>
+    <text x="575" y="892" font-size="14" text-anchor="start" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Отбросить векторы · deferred</text>
+    <text x="575" y="925" font-size="13" text-anchor="start" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">[текст прежний, индекс уже актуален]</text>
+    <text x="575" y="948" font-size="14" text-anchor="start" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Оставить готовый индекс · already_indexed</text>
+    <text x="575" y="979" font-size="13" text-anchor="start" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">[текст прежний, первая индексация]</text>
+    <path d="M562 1006 H819" stroke="#344b65" stroke-width="1.55" marker-end="url(#call)"/>
+    <text x="690.5" y="997" font-size="14" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Записать фрагменты и хеш</text>
+    <path d="M819 1032 H562" stroke="#344b65" stroke-width="1.55" stroke-dasharray="5 4" marker-end="url(#open)"/>
+    <text x="690.5" y="1023" font-size="14" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Запись зафиксирована</text>
+    <text x="575" y="1061" font-size="13" text-anchor="start" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">[текст прежний, прежний индекс устарел]</text>
+    <path d="M562 1088 H819" stroke="#344b65" stroke-width="1.55" marker-end="url(#call)"/>
+    <text x="690.5" y="1079" font-size="14" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Заменить фрагменты и хеш</text>
+    <path d="M819 1114 H562" stroke="#344b65" stroke-width="1.55" stroke-dasharray="5 4" marker-end="url(#open)"/>
+    <text x="690.5" y="1105" font-size="14" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Запись зафиксирована</text>
+    <path d="M552 1156 H311" stroke="#344b65" stroke-width="1.55" stroke-dasharray="5 4" marker-end="url(#open)"/>
+    <text x="431.5" y="1147" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Результат индексации</text>
+    <path d="M301 1186 H186" stroke="#344b65" stroke-width="1.55" stroke-dasharray="5 4" marker-end="url(#open)"/>
+    <text x="243.5" y="1177" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Сводка</text>
+    <path d="M176 1216 H62" stroke="#344b65" stroke-width="1.55" marker-end="url(#open)"/>
+    <text x="119.0" y="1207" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Текст сводки</text>
   </g>
 </svg>
