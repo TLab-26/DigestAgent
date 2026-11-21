@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 530" role="img" aria-labelledby="title desc">
+  <title id="title">Как сводка попадает в память</title>
+  <desc id="desc">Генератор сохраняет сводку в PostgreSQL. Сервис индексации получает ID от генератора или инструмента агента, читает сводку, запрашивает векторы у OpenRouter и записывает фрагменты с векторами в PostgreSQL.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 10 5 0 10z" fill="#475569"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="530" fill="#fff"/>
+  <g fill="none" stroke="#475569" stroke-width="2" marker-end="url(#arrow)">
+    <path d="M184 97 V163 H795 V185"/>
+    <path d="M184 97 V250 H337"/>
+    <path d="M916 63 H954 V275 H663"/>
+    <path d="M691 213 H540 V227"/>
+    <path d="M856 409 V323 H628 V295"/>
+    <path d="M596 295 V387 H730 V409"/>
+    <path d="M386 295 V409"/>
+  </g>
+  <g stroke-width="2">
+    <g fill="#f3f6fa" stroke="#64748b">
+      <rect x="44" y="29" width="280" height="68" rx="12"/>
+      <rect x="636" y="29" width="280" height="68" rx="12"/>
+    </g>
+    <rect x="337" y="227" width="326" height="68" rx="12" fill="#e0ecff" stroke="#315d9b"/>
+    <g fill="#edf7f2" stroke="#3d7660">
+
+      <rect x="246" y="409" width="280" height="82" rx="12"/>
+      <rect x="691" y="185" width="225" height="68" rx="12"/>
+    </g>
+    <rect x="676" y="409" width="240" height="82" rx="12" fill="#f8f2ff" stroke="#74569b"/>
+  </g>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#172536">
+    <g font-size="20" font-weight="700">
+      <text x="184" y="59">Генератор сводок</text>
+      <text x="776" y="59">Инструмент агента</text>
+      <text x="500" y="267">Сервис индексации</text>
+      <text x="803.5" y="213">PostgreSQL</text>
+      <text x="386" y="443">PostgreSQL</text>
+      <text x="796" y="443">Embedding API</text>
+    </g>
+    <g font-size="17">
+      <text x="184" y="82">Готовит выпуск</text>
+      <text x="776" y="82" font-family="monospace">save_digest_text</text>
+      <text x="803.5" y="237">Сводки · digests</text>
+      <text x="386" y="470">Индекс · digest_chunks</text>
+      <text x="796" y="470">OpenRouter</text>
+    </g>
+    <g font-size="16" fill="#334155">
+      <text x="379" y="153">Сохраняет полный текст</text>
+      <text x="895" y="265">Передаёт ID</text>
+      <text x="259" y="228">Передаёт ID</text>
+      <text x="259" y="278">после сохранения</text>
+      <text x="574" y="201">Текст по ID</text>
+      <text x="290" y="340">Записывает фрагменты</text>
+      <text x="290" y="362">и векторы</text>
+      <text x="775" y="313">Возвращает векторы</text>
+      <text x="726" y="349">Делит текст и</text>
+      <text x="726" y="371">отправляет фрагменты</text>
+    </g>
+  </g>
+</svg>
