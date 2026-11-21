@@ -1,50 +1,49 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 590" role="img" aria-labelledby="title desc">
-  <title id="title">Как Агент отвечает по истории</title>
-  <desc id="desc">Агент передаёт вопрос и период сервису поиска. Сервис получает вектор вопроса у OpenRouter, находит подходящие фрагменты в PostgreSQL и передаёт их Агенту. Агент отвечает со ссылками на использованные выпуски.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 680" role="img" aria-labelledby="title desc">
+  <title id="title">Поиск по истории сводок</title>
+  <desc id="desc">Агент получает вопрос и вызывает поиск. Сервис получает вектор, читает данные из PostgreSQL и возвращает фрагменты. Агент отвечает по найденным выпускам.</desc>
   <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
-      <path d="M0 0 10 5 0 10z" fill="#475569"/>
-    </marker>
+    <marker id="call" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 10 5 0 10z" fill="#344b65"/></marker>
+    <marker id="open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 9 5 1 9" fill="none" stroke="#344b65" stroke-width="1.5"/></marker>
   </defs>
-  <rect width="1000" height="590" fill="#fff"/>
-  <g font-family="Arial, sans-serif" fill="#172536">
-    <text x="22" y="32" font-size="21" font-weight="bold">Как Агент отвечает по истории</text>
-    <path d="M100 106 V565" stroke="#b5c2d1" stroke-dasharray="4 5"/>
-    <rect x="13" y="53" width="174" height="53" rx="8" fill="#f3f6fa" stroke="#8da1b9"/>
-    <text x="100" y="85" text-anchor="middle" font-size="15" font-weight="bold">Пользователь</text>
-    <path d="M300 106 V565" stroke="#b5c2d1" stroke-dasharray="4 5"/>
-    <rect x="213" y="53" width="174" height="53" rx="8" fill="#f3f6fa" stroke="#8da1b9"/>
-    <text x="300" y="76" text-anchor="middle" font-size="15" font-weight="bold">Агент</text>
-    <text x="300" y="96" text-anchor="middle" font-size="15">чат</text>
-    <path d="M500 106 V565" stroke="#b5c2d1" stroke-dasharray="4 5"/>
-    <rect x="413" y="53" width="174" height="53" rx="8" fill="#e0ecff" stroke="#8da1b9"/>
-    <text x="500" y="85" text-anchor="middle" font-size="15" font-weight="bold">Поиск по истории</text>
-    <path d="M700 106 V565" stroke="#b5c2d1" stroke-dasharray="4 5"/>
-    <rect x="613" y="53" width="174" height="53" rx="8" fill="#f3f6fa" stroke="#8da1b9"/>
-    <text x="700" y="76" text-anchor="middle" font-size="15" font-weight="bold">Embedding API</text>
-    <text x="700" y="96" text-anchor="middle" font-size="15">OpenRouter</text>
-    <path d="M900 106 V565" stroke="#b5c2d1" stroke-dasharray="4 5"/>
-    <rect x="813" y="53" width="174" height="53" rx="8" fill="#edf7f2" stroke="#8da1b9"/>
-    <text x="900" y="76" text-anchor="middle" font-size="15" font-weight="bold">PostgreSQL</text>
-    <text x="900" y="96" text-anchor="middle" font-size="15">индекс фрагментов</text>
-    <text x="200" y="138" text-anchor="middle" font-size="15" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Почему перенесли релиз?</text>
-    <path d="M100 148 H300" stroke="#475569" stroke-width="1.7" marker-end="url(#arrow)"/>
-    <text x="400" y="175" text-anchor="middle" font-size="15" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">search_digest_history</text>
-    <text x="400" y="195" text-anchor="middle" font-size="15" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Вопрос и период</text>
-    <path d="M300 205 H500" stroke="#475569" stroke-width="1.7" marker-end="url(#arrow)"/>
-    <text x="600" y="243" text-anchor="middle" font-size="15" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Векторизовать вопрос</text>
-    <path d="M500 253 H700" stroke="#475569" stroke-width="1.7" marker-end="url(#arrow)"/>
-    <text x="600" y="288" text-anchor="middle" font-size="15" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Вектор вопроса</text>
-    <path d="M700 298 H500" stroke="#475569" stroke-width="1.7" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
-    <text x="700" y="335" text-anchor="middle" font-size="15" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Найти фрагменты владельца за период</text>
-    <path d="M500 345 H900" stroke="#475569" stroke-width="1.7" marker-end="url(#arrow)"/>
-    <text x="700" y="385" text-anchor="middle" font-size="15" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">До пяти фрагментов со сходством от 0,90</text>
-    <path d="M900 395 H500" stroke="#475569" stroke-width="1.7" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
-    <text x="400" y="425" text-anchor="middle" font-size="15" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Текст фрагментов,</text>
-    <text x="400" y="445" text-anchor="middle" font-size="15" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">даты и ID сводок</text>
-    <path d="M500 455 H300" stroke="#475569" stroke-width="1.7" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
-    <text x="200" y="505" text-anchor="middle" font-size="15" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Ответ со ссылками</text>
-    <text x="200" y="525" text-anchor="middle" font-size="15" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">на использованные сводки</text>
-    <path d="M300 535 H100" stroke="#475569" stroke-width="1.7" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+  <rect width="1000" height="680" fill="#fff"/>
+  <g font-family="Arial, sans-serif" fill="#162a40">
+    <text x="24" y="34" text-anchor="start" font-size="22" font-weight="700">Поиск по истории сводок</text>
+    <path d="M97 101 V634" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 5"/>
+    <rect x="16.0" y="55" width="162" height="46" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
+    <text x="97" y="83.0" text-anchor="middle" font-size="14" font-weight="700">Пользователь</text>
+    <path d="M291 101 V634" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 5"/>
+    <rect x="210.0" y="55" width="162" height="46" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
+    <text x="291" y="83.0" text-anchor="middle" font-size="14" font-weight="700">Агент</text>
+    <path d="M495 101 V634" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 5"/>
+    <rect x="414.0" y="55" width="162" height="46" rx="4" fill="#eaf3ff" stroke="#839ab3"/>
+    <text x="495" y="83.0" text-anchor="middle" font-size="14" font-weight="700">Сервис поиска</text>
+    <path d="M701 101 V634" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 5"/>
+    <rect x="620.0" y="55" width="162" height="46" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
+    <text x="701" y="74.5" text-anchor="middle" font-size="14" font-weight="700">Embedding API</text>
+    <text x="701" y="91.5" text-anchor="middle" font-size="14">OpenRouter</text>
+    <path d="M900 101 V634" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 5"/>
+    <rect x="819.0" y="55" width="162" height="46" rx="4" fill="#edf6f0" stroke="#839ab3"/>
+    <text x="900" y="83.0" text-anchor="middle" font-size="14" font-weight="700">PostgreSQL</text>
+    <rect x="286" y="142" width="10" height="452" fill="#dbeaff" stroke="#5278a0"/>
+    <rect x="490" y="205" width="10" height="312" fill="#dbeaff" stroke="#5278a0"/>
+    <rect x="696" y="269" width="10" height="58" fill="#dbeaff" stroke="#5278a0"/>
+    <rect x="895" y="390" width="10" height="63" fill="#dbeaff" stroke="#5278a0"/>
+    <path d="M97 142 H286" stroke="#344b65" stroke-width="1.55" marker-end="url(#open)"/>
+    <text x="191.5" y="133" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Вопрос по истории</text>
+    <path d="M296 205 H490" stroke="#344b65" stroke-width="1.55" marker-end="url(#call)"/>
+    <text x="393.0" y="196" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">search_digest_history</text>
+    <path d="M500 269 H696" stroke="#344b65" stroke-width="1.55" marker-end="url(#call)"/>
+    <text x="598.0" y="260" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">POST /embeddings</text>
+    <path d="M696 327 H500" stroke="#344b65" stroke-width="1.55" stroke-dasharray="5 4" marker-end="url(#open)"/>
+    <text x="598.0" y="318" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Вектор вопроса</text>
+    <path d="M500 390 H895" stroke="#344b65" stroke-width="1.55" marker-end="url(#call)"/>
+    <text x="697.5" y="381" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Найти фрагменты владельца</text>
+    <path d="M895 453 H500" stroke="#344b65" stroke-width="1.55" stroke-dasharray="5 4" marker-end="url(#open)"/>
+    <text x="697.5" y="444" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">До 5 фрагментов²</text>
+    <path d="M490 517 H296" stroke="#344b65" stroke-width="1.55" stroke-dasharray="5 4" marker-end="url(#open)"/>
+    <text x="393.0" y="508" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Фрагменты и реквизиты</text>
+    <path d="M286 594 H97" stroke="#344b65" stroke-width="1.55" marker-end="url(#open)"/>
+    <text x="191.5" y="585" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Ответ со ссылками</text>
+    <text x="24" y="655" text-anchor="start" font-size="14">² За заданный период, с актуальным индексом и косинусным сходством от 0,90.</text>
   </g>
 </svg>
