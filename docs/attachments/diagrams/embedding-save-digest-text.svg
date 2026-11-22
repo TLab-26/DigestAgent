@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 672" role="img" aria-labelledby="title desc">
+  <title id="title">Индексация сохранённой сводки через save_digest_text</title>
+  <desc id="desc">Агент запрашивает вызов инструмента с ID сводки. Harness передаёт инструменту ID владельца сессии через ToolContext. Инструмент вызывает сервис индексации и возвращает его результат Агенту через Harness.</desc>
+  <defs>
+    <marker id="call" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 10 5 0 10z" fill="#344b65"/></marker>
+    <marker id="open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 9 5 1 9" fill="none" stroke="#344b65" stroke-width="1.5"/></marker>
+  </defs>
+  <rect width="1000" height="672" fill="#fff"/>
+  <g font-family="Arial, sans-serif" fill="#162a40" font-size="14">
+    <text x="24" y="34" font-size="22" font-weight="700">Индексация сохранённой сводки через save_digest_text</text>
+    <path d="M91 101 V650 M250 101 V650 M419 101 V650 M600 101 V650 M767 101 V650 M922 101 V650" fill="none" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 5"/>
+    <g text-anchor="middle" font-weight="700">
+      <rect x="26" y="55" width="130" height="46" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
+      <text x="91" y="83">Harness</text>
+      <rect x="185" y="55" width="130" height="46" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
+      <text x="250" y="83">Агент</text>
+      <rect x="344" y="55" width="150" height="46" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
+      <text x="419" y="75">Метод инструмента</text>
+      <text x="419" y="92" font-weight="400">save_digest_text</text>
+      <rect x="530" y="55" width="140" height="46" rx="4" fill="#eaf3ff" stroke="#839ab3"/>
+      <text x="600" y="75">Сервис</text>
+      <text x="600" y="92" font-weight="400">индексации</text>
+      <rect x="702" y="55" width="130" height="46" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
+      <text x="767" y="75">Embedding API</text>
+      <text x="767" y="92" font-weight="400">OpenRouter</text>
+      <rect x="860" y="55" width="124" height="46" rx="4" fill="#edf6f0" stroke="#839ab3"/>
+      <text x="922" y="83">PostgreSQL</text>
+    </g>
+
+    <rect x="541" y="389" width="440" height="156" fill="none" stroke="#839ab3"/>
+    <path d="M541 413 H573 L586 389" fill="none" stroke="#839ab3"/>
+    <text x="559" y="406" text-anchor="middle" font-weight="700">opt</text>
+
+    <g fill="#dbeaff" stroke="#5278a0">
+      <rect x="86" y="113" width="10" height="531"/>
+      <rect x="245" y="142" width="10" height="47"/>
+      <rect x="414" y="244" width="10" height="357"/>
+      <rect x="595" y="289" width="10" height="277"/>
+      <rect x="917" y="326" width="10" height="37"/>
+      <rect x="762" y="436" width="10" height="32"/>
+      <rect x="917" y="501" width="10" height="32"/>
+      <rect x="245" y="637" width="10" height="12"/>
+    </g>
+    <g fill="none" stroke="#344b65" stroke-width="1.55" marker-end="url(#call)">
+      <path d="M96 142 H245"/>
+      <path d="M96 244 H414"/>
+      <path d="M424 289 H595"/>
+      <path d="M605 326 H917"/>
+      <path d="M605 436 H762"/>
+      <path d="M605 501 H917"/>
+      <path d="M96 637 H245"/>
+    </g>
+    <g fill="none" stroke="#344b65" stroke-width="1.55" stroke-dasharray="5 4" marker-end="url(#open)">
+      <path d="M245 189 H96"/>
+      <path d="M917 363 H605"/>
+      <path d="M762 468 H605"/>
+      <path d="M917 533 H605"/>
+      <path d="M595 566 H424"/>
+      <path d="M414 601 H96"/>
+    </g>
+    <g text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="4" stroke-linejoin="round">
+      <text x="170.5" y="133">Запрос из чата</text>
+      <text x="170.5" y="163" font-size="13">Вызвать инструмент</text>
+      <text x="170.5" y="181" font-size="13">с digestId</text>
+      <text x="255" y="219">Вызвать save_digest_text</text>
+      <text x="255" y="237">digestId и ToolContext с userId</text>
+      <text x="509.5" y="263">Индексировать сводку</text>
+      <text x="509.5" y="281" font-size="13">digestId и userId</text>
+      <text x="761" y="317">Прочитать сводку по обоим ID</text>
+      <text x="761" y="354">Текст и хеш индекса или пустой результат</text>
+      <text x="611" y="406" text-anchor="start" font-size="13">[сводка найдена и требует индексации]</text>
+      <text x="683.5" y="427" font-size="13">Фрагменты пакетами</text>
+      <text x="683.5" y="459">Векторы</text>
+      <text x="761" y="492">Записать индекс, если хеш совпал</text>
+      <text x="761" y="524">Результат проверки и записи</text>
+      <text x="509.5" y="557">Результат индексации</text>
+      <text x="255" y="592">Ответ инструмента</text>
+      <text x="170.5" y="628" font-size="13">Ответ инструмента</text>
+    </g>
+  </g>
+</svg>
