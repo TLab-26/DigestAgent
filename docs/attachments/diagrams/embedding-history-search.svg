@@ -1,85 +1,110 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1165" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 1240" role="img" aria-labelledby="title desc">
   <title id="title">Поиск по истории сводок</title>
-  <desc id="desc">Агент передаёт вопрос и период, Harness добавляет владельца и часовой пояс. Сервис векторизует вопрос, проверяет хеши сводок и ищет фрагменты. Диаграмма показывает продолжение поиска и ответы при совпадениях, пустой выдаче, неполном индексе и ошибке.</desc>
+  <desc id="desc">Агент запрашивает вызов search_digest_history. Harness передаёт методу инструмента аргументы, ID владельца и часовой пояс. Метод вызывает сервис поиска и передаёт результат обратно Агенту через Harness.</desc>
   <defs>
     <marker id="call" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 10 5 0 10z" fill="#344b65"/></marker>
     <marker id="open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 9 5 1 9" fill="none" stroke="#344b65" stroke-width="1.5"/></marker>
   </defs>
-  <rect width="1000" height="1165" fill="#fff"/>
-  <g font-family="Arial, sans-serif" fill="#162a40">
-    <text x="24" y="34" text-anchor="start" font-size="22" font-weight="700">Поиск по истории сводок</text>
-    <path d="M91 101 V1134" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 5"/>
-    <rect x="21.0" y="55" width="140" height="46" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
-    <text x="91" y="83" text-anchor="middle" font-size="14" font-weight="700">Пользователь</text>
-    <path d="M261 101 V1134" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 5"/>
-    <rect x="189.0" y="55" width="144" height="46" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
-    <text x="261" y="83" text-anchor="middle" font-size="14" font-weight="700">Агент</text>
-    <path d="M426 101 V1134" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 5"/>
-    <rect x="352.0" y="55" width="148" height="46" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
-    <text x="426" y="83" text-anchor="middle" font-size="14" font-weight="700">Harness</text>
-    <path d="M592 101 V1134" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 5"/>
-    <rect x="519.0" y="55" width="146" height="46" rx="4" fill="#eaf3ff" stroke="#839ab3"/>
-    <text x="592" y="83" text-anchor="middle" font-size="14" font-weight="700">Сервис поиска</text>
-    <path d="M755 101 V1134" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 5"/>
-    <rect x="683.0" y="55" width="144" height="46" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
-    <text x="755" y="75" text-anchor="middle" font-size="14" font-weight="700">Embedding API</text>
-    <text x="755" y="92" text-anchor="middle" font-size="14">OpenRouter</text>
-    <path d="M920 101 V1134" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 5"/>
-    <rect x="855.5" y="55" width="129" height="46" rx="4" fill="#edf6f0" stroke="#839ab3"/>
-    <text x="920" y="83" text-anchor="middle" font-size="14" font-weight="700">PostgreSQL</text>
-    <rect x="194" y="206" width="795" height="535" fill="none" stroke="#839ab3"/>
-    <path d="M194 229 H229 L241 206" fill="none" stroke="#839ab3"/>
-    <text x="211" y="222" text-anchor="middle" font-size="13" font-weight="700">loop</text>
-    <text x="276" y="222" text-anchor="start" font-size="13" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">[первый вызов или требуется повтор поиска]</text>
-    <rect x="529" y="470" width="436" height="138" fill="none" stroke="#839ab3"/>
-    <path d="M529 493 H564 L576 470" fill="none" stroke="#839ab3"/>
-    <text x="546" y="486" text-anchor="middle" font-size="13" font-weight="700">opt</text>
-    <text x="607" y="486" text-anchor="start" font-size="13" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">[вектор получен]</text>
-    <rect x="25" y="771" width="309" height="336" fill="none" stroke="#839ab3"/>
-    <path d="M25 794 H60 L72 771" fill="none" stroke="#839ab3"/>
-    <text x="42" y="787" text-anchor="middle" font-size="13" font-weight="700">alt</text>
-    <path d="M25 857 H334" stroke="#839ab3" stroke-dasharray="5 4"/>
-    <path d="M25 936 H334" stroke="#839ab3" stroke-dasharray="5 4"/>
-    <path d="M25 1015 H334" stroke="#839ab3" stroke-dasharray="5 4"/>
-    <rect x="256" y="138" width="10" height="969" fill="#dbeaff" stroke="#5278a0"/>
-    <rect x="421" y="268" width="10" height="449" fill="#dbeaff" stroke="#5278a0"/>
-    <rect x="587" y="322" width="10" height="348" fill="#dbeaff" stroke="#5278a0"/>
-    <rect x="750" y="409" width="10" height="36" fill="#dbeaff" stroke="#5278a0"/>
-    <rect x="915" y="528" width="10" height="52" fill="#dbeaff" stroke="#5278a0"/>
-    <path d="M91 138 H256" stroke="#344b65" stroke-width="1.55" marker-end="url(#open)"/>
-    <text x="173.5" y="129" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Вопрос по истории</text>
-    <text x="273" y="178" text-anchor="start" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Определить тему, период и режим</text>
-    <path d="M266 268 H421" stroke="#344b65" stroke-width="1.55" marker-end="url(#call)"/>
-    <text x="343.5" y="242" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">search_digest_history</text>
-    <text x="343.5" y="259" text-anchor="middle" font-size="13" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Запрос и курсор</text>
-    <path d="M431 322 H587" stroke="#344b65" stroke-width="1.55" marker-end="url(#call)"/>
-    <text x="509.0" y="296" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Вызвать поиск</text>
-    <text x="509.0" y="313" text-anchor="middle" font-size="13" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Аргументы и ToolContext</text>
-    <text x="606" y="344" text-anchor="start" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Проверить контекст и параметры</text>
-    <path d="M597 409 H750" stroke="#344b65" stroke-width="1.55" marker-end="url(#call)"/>
-    <text x="673.5" y="400" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">POST /embeddings</text>
-    <path d="M750 445 H597" stroke="#344b65" stroke-width="1.55" stroke-dasharray="5 4" marker-end="url(#open)"/>
-    <text x="673.5" y="436" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Вектор или ошибка</text>
-    <path d="M597 528 H915" stroke="#344b65" stroke-width="1.55" marker-end="url(#call)"/>
-    <text x="756.0" y="519" text-anchor="middle" font-size="13" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Найти фрагменты владельца за период</text>
-    <path d="M915 580 H597" stroke="#344b65" stroke-width="1.55" stroke-dasharray="5 4" marker-end="url(#open)"/>
-    <text x="756.0" y="571" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Фрагменты и состояние индекса</text>
-    <path d="M587 670 H431" stroke="#344b65" stroke-width="1.55" stroke-dasharray="5 4" marker-end="url(#open)"/>
-    <text x="509.0" y="644" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Результат поиска</text>
-    <text x="509.0" y="661" text-anchor="middle" font-size="13" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Статус, matches, курсор</text>
-    <path d="M421 717 H266" stroke="#344b65" stroke-width="1.55" stroke-dasharray="5 4" marker-end="url(#open)"/>
-    <text x="343.5" y="708" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Результат инструмента</text>
-    <text x="102" y="799" text-anchor="start" font-size="13" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">[ok, есть ответ]</text>
-    <path d="M256 838 H91" stroke="#344b65" stroke-width="1.55" marker-end="url(#open)"/>
-    <text x="173.5" y="829" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Ответ со ссылками</text>
-    <text x="102" y="881" text-anchor="start" font-size="13" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">[ok, сведений нет]</text>
-    <path d="M256 917 H91" stroke="#344b65" stroke-width="1.55" marker-end="url(#open)"/>
-    <text x="173.5" y="908" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Сведений нет</text>
-    <text x="102" y="960" text-anchor="start" font-size="13" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">[partial]</text>
-    <path d="M256 996 H91" stroke="#344b65" stroke-width="1.55" marker-end="url(#open)"/>
-    <text x="173.5" y="987" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Частичный результат</text>
-    <text x="102" y="1039" text-anchor="start" font-size="13" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">[error]</text>
-    <path d="M256 1075 H91" stroke="#344b65" stroke-width="1.55" marker-end="url(#open)"/>
-    <text x="173.5" y="1066" text-anchor="middle" font-size="14" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">Поиск не удался</text>
+  <rect width="1120" height="1240" fill="#fff"/>
+  <g font-family="Arial, sans-serif" fill="#162a40" font-size="14">
+    <text x="24" y="34" font-size="22" font-weight="700">Поиск по истории сводок</text>
+    <path d="M78 101 V1210 M236 101 V1210 M394 101 V1210 M552 101 V1210 M718 101 V1210 M882 101 V1210 M1042 101 V1210" fill="none" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 5"/>
+    <g text-anchor="middle" font-weight="700">
+      <rect x="13" y="55" width="130" height="46" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
+      <text x="78" y="83">Пользователь</text>
+      <rect x="171" y="55" width="130" height="46" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
+      <text x="236" y="83">Harness</text>
+      <rect x="329" y="55" width="130" height="46" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
+      <text x="394" y="83">Агент</text>
+      <rect x="477" y="55" width="150" height="46" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
+      <text x="552" y="75">Метод инструмента</text>
+      <text x="552" y="92" font-weight="400">search_digest_history</text>
+      <rect x="648" y="55" width="140" height="46" rx="4" fill="#eaf3ff" stroke="#839ab3"/>
+      <text x="718" y="83">Сервис поиска</text>
+      <rect x="817" y="55" width="130" height="46" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
+      <text x="882" y="75">Embedding API</text>
+      <text x="882" y="92" font-weight="400">OpenRouter</text>
+      <rect x="980" y="55" width="124" height="46" rx="4" fill="#edf6f0" stroke="#839ab3"/>
+      <text x="1042" y="83">PostgreSQL</text>
+    </g>
+
+    <g fill="none" stroke="#839ab3">
+      <rect x="192" y="204" width="908" height="576"/>
+      <path d="M192 229 H231 L244 204"/>
+      <rect x="665" y="501" width="422" height="134"/>
+      <path d="M665 525 H700 L713 501"/>
+      <rect x="25" y="857" width="283" height="337"/>
+      <path d="M25 881 H60 L73 857"/>
+      <path d="M25 941 H308 M25 1021 H308 M25 1101 H308" stroke-dasharray="5 4"/>
+    </g>
+    <g font-size="13" font-weight="700" text-anchor="middle">
+      <text x="212" y="221">loop</text>
+      <text x="684" y="518">opt</text>
+      <text x="43" y="874">alt</text>
+    </g>
+
+    <g fill="#dbeaff" stroke="#5278a0">
+      <rect x="231" y="133" width="10" height="1061"/>
+      <rect x="389" y="174" width="10" height="96"/>
+      <rect x="547" y="326" width="10" height="402"/>
+      <rect x="713" y="384" width="10" height="299"/>
+      <rect x="877" y="431" width="10" height="44"/>
+      <rect x="1037" y="559" width="10" height="51"/>
+      <rect x="389" y="759" width="10" height="68"/>
+    </g>
+    <g fill="none" stroke="#344b65" stroke-width="1.55" marker-end="url(#call)">
+      <path d="M241 174 H389"/>
+      <path d="M241 326 H547"/>
+      <path d="M557 384 H713"/>
+      <path d="M723 431 H877"/>
+      <path d="M723 559 H1037"/>
+      <path d="M241 759 H389"/>
+    </g>
+    <g fill="none" stroke="#344b65" stroke-width="1.55" stroke-dasharray="5 4" marker-end="url(#open)">
+      <path d="M389 270 H241"/>
+      <path d="M877 475 H723"/>
+      <path d="M1037 610 H723"/>
+      <path d="M713 683 H557"/>
+      <path d="M547 728 H241"/>
+      <path d="M389 827 H241"/>
+    </g>
+    <g fill="none" stroke="#344b65" stroke-width="1.55" marker-end="url(#open)">
+      <path d="M78 133 H231"/>
+      <path d="M231 922 H78"/>
+      <path d="M231 1002 H78"/>
+      <path d="M231 1082 H78"/>
+      <path d="M231 1162 H78"/>
+    </g>
+    <g text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="4" stroke-linejoin="round">
+      <text x="154.5" y="124">Вопрос по истории</text>
+      <text x="315" y="165">Запрос из чата</text>
+      <text x="409" y="221" text-anchor="start" font-size="13">[первый вызов или требуется повтор поиска]</text>
+      <text x="315" y="244" font-size="13">Вызвать инструмент</text>
+      <text x="315" y="261" font-size="13">с аргументами</text>
+      <text x="315" y="299" font-size="13">search_digest_history</text>
+      <text x="315" y="317" font-size="13">Аргументы поиска</text>
+      <text x="473" y="299" font-size="13">ToolContext</text>
+      <text x="473" y="317" font-size="13">userId и timezone</text>
+      <text x="635" y="357">Выполнить поиск</text>
+      <text x="635" y="375" font-size="13">Запрос, userId, timezone</text>
+      <text x="800" y="422">POST /embeddings</text>
+      <text x="800" y="466">Вектор или ошибка</text>
+      <text x="731" y="518" text-anchor="start" font-size="13">[вектор получен]</text>
+      <text x="880" y="550">Найти фрагменты владельца за период</text>
+      <text x="880" y="601">Фрагменты и состояние индекса</text>
+      <text x="635" y="656">Результат поиска</text>
+      <text x="635" y="674" font-size="13">Статус, выдача, курсор</text>
+      <text x="473" y="719">Ответ инструмента</text>
+      <text x="315" y="750">Ответ инструмента</text>
+      <text x="315" y="818">Итоговый ответ</text>
+      <text x="93" y="887" text-anchor="start" font-size="13">[ok, есть ответ]</text>
+      <text x="154.5" y="913">Ответ со ссылками</text>
+      <text x="93" y="964" text-anchor="start" font-size="13">[ok, сведений нет]</text>
+      <text x="154.5" y="993">Сведений нет</text>
+      <text x="93" y="1044" text-anchor="start" font-size="13">[partial]</text>
+      <text x="154.5" y="1073">Частичный результат</text>
+      <text x="93" y="1124" text-anchor="start" font-size="13">[error]</text>
+      <text x="154.5" y="1153">Поиск не удался</text>
+    </g>
   </g>
 </svg>
