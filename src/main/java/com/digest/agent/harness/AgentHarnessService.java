@@ -5,6 +5,7 @@ import com.digest.agent.domain.entity.ChatSession;
 import com.digest.agent.domain.entity.User;
 import com.digest.agent.domain.enums.MessageRole;
 import com.digest.agent.harness.tools.DigestAgentTools;
+import com.digest.agent.harness.tools.SchedulerTools;
 import com.digest.agent.domain.repository.ChatMessageRepository;
 import com.digest.agent.domain.repository.ChatSessionRepository;
 import lombok.extern.slf4j.Slf4j;
@@ -45,6 +46,7 @@ public class AgentHarnessService {
     private final ChatSessionRepository sessionRepository;
     private final ChatMessageRepository messageRepository;
     private final DigestAgentTools internalTools;
+    private final SchedulerTools schedulerTools;
     private final ChatHistoryMapper historyMapper;
     private final TransactionOperations transactionOperations;
     private final int maxSteps;
@@ -55,6 +57,7 @@ public class AgentHarnessService {
             ChatSessionRepository sessionRepository,
             ChatMessageRepository messageRepository,
             DigestAgentTools internalTools,
+            SchedulerTools schedulerTools,
             ChatHistoryMapper historyMapper,
             TransactionOperations transactionOperations,
             @Value("${agent.harness.max-steps:5}") int maxSteps
@@ -64,6 +67,7 @@ public class AgentHarnessService {
         this.sessionRepository = sessionRepository;
         this.messageRepository = messageRepository;
         this.internalTools = internalTools;
+        this.schedulerTools = schedulerTools;
         this.historyMapper = historyMapper;
         this.transactionOperations = transactionOperations;
         this.maxSteps = Math.max(1, maxSteps);
@@ -82,7 +86,7 @@ public class AgentHarnessService {
         messages.addAll(historyMapper.toPromptMessages(snapshot.history()));
 
         ToolCallback[] callbacks = MethodToolCallbackProvider.builder()
-                .toolObjects(internalTools)
+                .toolObjects(internalTools, schedulerTools)
                 .build()
                 .getToolCallbacks();
 
@@ -226,6 +230,9 @@ public class AgentHarnessService {
         sb.append("Отвечай кратко, по делу и на русском языке.\n");
         sb.append("Текущее время пользователя: ").append(nowFormatted).append(" (часовой пояс: ").append(zoneId.getId()).append(").\n");
         sb.append("Если для ответа нужны актуальные данные системы, вызывай доступные инструменты.\n");
+        sb.append("При настройке расписания дайджеста используй 6-польный Spring cron (например, '0 0 9 * * *'), ")
+                .append("формируй promptTemplate с учётом тем и предпочтений пользователя и избегания дублирования, ")
+                .append("при необходимости проверь подключённые MCP-серверы и подтверди пользователю параметры расписания.\n");
 
         if (snapshot.profileSummary() != null && !snapshot.profileSummary().isBlank()) {
             sb.append("Используй эти факты о пользователе для персонализации ответов:\n");
