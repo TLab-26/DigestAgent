@@ -11,14 +11,17 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.prompt.Prompt;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionOperations;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 
 @Slf4j
 @Service
@@ -31,6 +34,12 @@ public class ChatService {
     private final AgentHarnessService agentHarnessService;
     private final TransactionOperations transactionOperations;
     private final ChatModel chatModel;
+
+    private static final int KEEP_RECENT = 20;
+    private static final int SUMMARY_TRIGGER = 20;
+    private static final int SUMMARY_BATCH = 40;
+    private final Set<Long> summariesInFlight = ConcurrentHashMap.newKeySet();
+    private final Executor summaryExecutor;
 
     @Transactional(readOnly = true)
     public List<ChatSession> getSessions() {
@@ -75,9 +84,10 @@ public class ChatService {
                     .content(content.trim())
                     .build());
         });
-        triggerSummarizationIfNeeded(sessionId);
         try {
-            return agentHarnessService.runChatTurn(sessionId);
+            ChatMessage response = agentHarnessService.runChatTurn(sessionId);
+            triggerSummarizationIfNeeded(sessionId);
+            return response;
         } catch (Exception e) {
             log.error("Ошибка вызова Agent Harness для сессии {}: {}", sessionId, e.getMessage(), e);
             throw new RuntimeException("Не удалось получить ответ: " + e.getMessage(), e);
@@ -85,86 +95,115 @@ public class ChatService {
     }
 
     private void triggerSummarizationIfNeeded(Long sessionId) {
-        long count = messageRepository.countBySessionId(sessionId);
-        if (count > 20 && (count % 5 == 0)) {
-            CompletableFuture.runAsync(() -> summarizeHistory(sessionId));
+        long unsummarized;
+        try {
+            unsummarized = messageRepository.countUnsummarized(sessionId);
+        } catch (Exception e) {
+            log.warn("Сессия {}: не удалось посчитать несжатые: {}", sessionId, e.getMessage());
+            return;
+        }
+        if (unsummarized <= SUMMARY_TRIGGER) {
+            return;
+        }
+
+        if (!summariesInFlight.add(sessionId)) {
+            log.debug("Сессия {}: суммаризация уже выполняется, пропуск", sessionId);
+            return;
+        }
+
+        try {
+            summaryExecutor.execute(() -> {
+                try {
+                    summarizeHistory(sessionId);
+                } catch (Exception e) {
+                    log.error("Сессия {}: ошибка суммаризации: {}", sessionId, e.getMessage(), e);
+                } finally {
+                    summariesInFlight.remove(sessionId);
+                }
+            });
+        } catch (RejectedExecutionException e) {
+            summariesInFlight.remove(sessionId);
+            log.warn("Сессия {}: суммаризация отклонена — очередь переполнена", sessionId);
         }
     }
 
     public void summarizeHistory(Long sessionId) {
-        SummarySnapshot snapshot;
         try {
-            snapshot = transactionOperations.execute(status -> {
-                ChatSession s = sessionRepository.findById(sessionId).orElseThrow();
-                Long lastSummarizedId = s.getSummaryUntilMessageId();
+            ChatSession session = sessionRepository.findById(sessionId).orElseThrow();
+            Long lastSummarizedId = session.getSummaryUntilMessageId();
 
-                List<ChatMessage> afterIdMessages = messageRepository.findMessagesAfterId(
-                        sessionId, lastSummarizedId, PageRequest.of(0, 40)
-                );
+            List<ChatMessage> messages = messageRepository.findMessagesAfterId(
+                    sessionId, lastSummarizedId, Limit.of(SUMMARY_BATCH));
 
-                if (afterIdMessages.size() <= 20) return null;
-
-                List<ChatMessage> toSum = new ArrayList<>(
-                        afterIdMessages.subList(0, afterIdMessages.size() - 20)
-                );
-
-                return new SummarySnapshot(toSum, s.getSummary());
-            });
-        } catch (Exception e) {
-            log.error("Ошибка чтения данных для резюме сессии {}: {}", sessionId, e.getMessage());
-            return;
-        }
-
-        if (snapshot == null) return;
-
-        try {
-            StringBuilder historyText = new StringBuilder();
-            for (ChatMessage m : snapshot.toSummarize()) {
-                if (m.getRole() == MessageRole.user || (m.getRole() == MessageRole.assistant && m.getContent() != null)) {
-                    historyText.append(m.getRole()).append(": ").append(m.getContent()).append("\n");
-                }
+            if (messages.size() <= KEEP_RECENT) {
+                return;
             }
 
-            String oldSummary = snapshot.oldSummary() == null ? "" : snapshot.oldSummary();
+            int cut = messages.size() - KEEP_RECENT;
+
+            while (cut > 0 && messages.get(cut).getRole() == MessageRole.tool) {
+                cut--;
+            }
+            if (cut <= 0) {
+                return;
+            }
+            List<ChatMessage> toSummarize = messages.subList(0, cut);
+
+            StringBuilder historyText = new StringBuilder();
+            for (ChatMessage m : toSummarize) {
+                if (m.getRole() == MessageRole.user || m.getRole() == MessageRole.assistant) {
+                    if (m.getContent() != null && !m.getContent().isBlank()) {
+                        String content = m.getContent();
+                        if (content.length() > 2000) {
+                            content = content.substring(0, 2000) + "...[обрезано]";
+                        }
+                        historyText.append(m.getRole()).append(": ").append(content).append("\n");
+                    }
+                }
+            }
+            if (historyText.isEmpty()) {
+                return;
+            }
+
+            String oldSummary = session.getSummary() == null ? "" : session.getSummary();
             String promptText = String.format("""
-                Обнови краткое резюме диалога.
-                Старое резюме:
-                %s
-                
-                Новые сообщения, которые нужно добавить в резюме:
-                %s
-                
-                Напиши только обновленное резюме, сохранив ключевые факты и контекст. Без лишних слов.
-                """, oldSummary, historyText);
+            Обнови краткое резюме диалога.
+            Старое резюме:
+            %s
+
+            Новые сообщения, которые нужно добавить в резюме:
+            %s
+
+            Напиши только обновленное резюме, сохранив ключевые факты и контекст. Без лишних слов.
+            """, oldSummary, historyText);
 
             var response = chatModel.call(new Prompt(promptText));
-
             if (response == null || response.getResult() == null || response.getResult().getOutput() == null) {
-                log.warn("Модель вернула пустой ответ при сжатии сессии {}", sessionId);
+                log.warn("Сессия {}: пустой ответ модели при сжатии", sessionId);
                 return;
             }
             String newSummary = response.getResult().getOutput().getText();
-
             if (newSummary == null || newSummary.isBlank()) {
-                log.warn("Модель вернула пустой текст при сжатии сессии {}", sessionId);
+                log.warn("Сессия {}: пустой текст ответа при сжатии", sessionId);
                 return;
             }
 
-            Long newLastSummarizedId = snapshot.toSummarize().get(snapshot.toSummarize().size() - 1).getId();
+            Long newCheckpointId = toSummarize.get(toSummarize.size() - 1).getId();
 
-            transactionOperations.executeWithoutResult(status -> {
-                ChatSession s = sessionRepository.findById(sessionId).orElseThrow();
-                s.setSummary(newSummary);
-                s.setSummaryUntilMessageId(newLastSummarizedId);
-                sessionRepository.save(s);
-            });
+            ChatSession fresh = sessionRepository.findById(sessionId).orElse(null);
+            if (fresh == null
+                    || !Objects.equals(fresh.getSummaryUntilMessageId(), lastSummarizedId)) {
+                log.info("Сессия {}: чекпоинт уже сдвинут, запись пропущена", sessionId);
+                return;
+            }
+            fresh.setSummary(newSummary);
+            fresh.setSummaryUntilMessageId(newCheckpointId);
+            sessionRepository.save(fresh);
 
-            log.info("Сессия {}: резюме обновлено. Чекпоинт сдвинут до ID {}", sessionId, newLastSummarizedId);
-
+            log.info("Сессия {}: сжато {} сообщений, чекпоинт {} → {}",
+                    sessionId, toSummarize.size(), lastSummarizedId, newCheckpointId);
         } catch (Exception e) {
-            log.error("Не удалось получить резюме от LLM для сессии {}: {}", sessionId, e.getMessage());
+            log.error("Сессия {}: ошибка сжатия истории: {}", sessionId, e.getMessage(), e);
         }
     }
-
-    private record SummarySnapshot(List<ChatMessage> toSummarize, String oldSummary) {}
 }
