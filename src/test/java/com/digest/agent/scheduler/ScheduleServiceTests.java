@@ -112,6 +112,67 @@ class ScheduleServiceTests {
     }
 
     @Test
+    void getScheduleReturnsOwnScheduleAndRejectsMissing() {
+        Schedule schedule = Schedule.builder().id(7L).title("Моё расписание").build();
+        when(scheduleRepository.findByIdAndUserId(7L, 1L)).thenReturn(Optional.of(schedule));
+        when(scheduleRepository.findByIdAndUserId(99L, 1L)).thenReturn(Optional.empty());
+
+        assertEquals(schedule, service.getSchedule(1L, 7L));
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> service.getSchedule(1L, 99L));
+        assertTrue(error.getMessage().contains("99"));
+    }
+
+    @Test
+    void listSchedulesReturnsActiveAndPausedSchedulesForUser() {
+        Schedule active = Schedule.builder().id(5L).title("Active").isActive(true).build();
+        Schedule paused = Schedule.builder().id(6L).title("Paused").isActive(false).build();
+        when(scheduleRepository.findByUserIdOrderByNextRunAtAscIdAsc(1L)).thenReturn(List.of(active, paused));
+
+        assertEquals(List.of(active, paused), service.listSchedules(1L));
+    }
+
+    @Test
+    void deleteScheduleDeactivatesScheduleWithoutRemovingIt() {
+        Schedule schedule = Schedule.builder()
+                .id(7L)
+                .user(user(1L, "Europe/Moscow"))
+                .title("Утренний дайджест")
+                .cronExpression("0 0 9 * * *")
+                .promptTemplate("Собери задачи")
+                .isActive(true)
+                .nextRunAt(Instant.parse("2026-11-24T06:00:00Z"))
+                .mcpServers(new HashSet<>())
+                .build();
+        when(scheduleRepository.findByIdAndUserId(7L, 1L)).thenReturn(Optional.of(schedule));
+        when(scheduleRepository.save(any(Schedule.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Schedule deleted = service.deleteSchedule(1L, 7L);
+
+        assertFalse(deleted.isActive());
+        assertEquals("Утренний дайджест", deleted.getTitle());
+        assertEquals("Собери задачи", deleted.getPromptTemplate());
+        assertEquals(Instant.parse("2026-11-24T06:00:00Z"), deleted.getNextRunAt());
+        verify(scheduleRepository).save(schedule);
+    }
+
+    @Test
+    void deleteScheduleIsIdempotentForInactiveSchedule() {
+        Schedule schedule = Schedule.builder().id(7L).title("Уже на паузе").isActive(false).build();
+        when(scheduleRepository.findByIdAndUserId(7L, 1L)).thenReturn(Optional.of(schedule));
+
+        assertSame(schedule, service.deleteSchedule(1L, 7L));
+        verify(scheduleRepository, never()).save(any());
+    }
+
+    @Test
+    void deleteScheduleRejectsMissingSchedule() {
+        when(scheduleRepository.findByIdAndUserId(99L, 1L)).thenReturn(Optional.empty());
+
+        assertThrows(IllegalArgumentException.class, () -> service.deleteSchedule(1L, 99L));
+        verify(scheduleRepository, never()).save(any());
+    }
+
+    @Test
     void updateScheduleModifiesProvidedFieldsAndRecalculatesNextRun() {
         User user = user(1L, "Europe/Samara");
         Instant oldNextRun = Instant.parse("2025-01-01T05:00:00Z");
@@ -151,6 +212,27 @@ class ScheduleServiceTests {
 
         assertThrows(IllegalArgumentException.class, () ->
                 service.updateSchedule(1L, 99L, "Title", null, null, null, null));
+        verify(scheduleRepository, never()).save(any());
+    }
+
+    @Test
+    void updateScheduleRejectsEmptyMcpServerList() {
+        Schedule existing = Schedule.builder()
+                .id(7L)
+                .user(user(1L, "Europe/Moscow"))
+                .title("Старое название")
+                .cronExpression("0 0 9 * * *")
+                .promptTemplate("Старый промпт")
+                .isActive(true)
+                .mcpServers(new HashSet<>())
+                .build();
+        when(scheduleRepository.findByIdAndUserId(7L, 1L)).thenReturn(Optional.of(existing));
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () ->
+                service.updateSchedule(1L, 7L, null, null, null, null, List.of()));
+
+        assertTrue(error.getMessage().contains("MCP-сервер"));
+        verify(mcpServerRepository, never()).findByUserIdAndIdIn(any(), any());
         verify(scheduleRepository, never()).save(any());
     }
 }

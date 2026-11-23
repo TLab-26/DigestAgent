@@ -74,6 +74,43 @@ public class ScheduleService {
         return scheduleRepository.findByUserIdAndIsActiveTrueOrderByNextRunAtAscIdAsc(userId);
     }
 
+    @Transactional(readOnly = true)
+    public Schedule getSchedule(Long userId, Long scheduleId) {
+        if (userId == null) {
+            throw new IllegalArgumentException("Идентификатор пользователя не может быть пустым");
+        }
+        if (scheduleId == null) {
+            throw new IllegalArgumentException("Идентификатор расписания не может быть пустым");
+        }
+        return scheduleRepository.findByIdAndUserId(scheduleId, userId)
+                .orElseThrow(() -> new IllegalArgumentException("Расписание не найдено: " + scheduleId));
+    }
+
+    @Transactional(readOnly = true)
+    public List<Schedule> listSchedules(Long userId) {
+        if (userId == null) {
+            throw new IllegalArgumentException("Идентификатор пользователя не может быть пустым");
+        }
+        return scheduleRepository.findByUserIdOrderByNextRunAtAscIdAsc(userId);
+    }
+
+    @Transactional
+    public Schedule deleteSchedule(Long userId, Long scheduleId) {
+        if (userId == null) {
+            throw new IllegalArgumentException("Идентификатор пользователя не может быть пустым");
+        }
+        if (scheduleId == null) {
+            throw new IllegalArgumentException("Идентификатор расписания не может быть пустым");
+        }
+        Schedule schedule = scheduleRepository.findByIdAndUserId(scheduleId, userId)
+                .orElseThrow(() -> new IllegalArgumentException("Расписание не найдено: " + scheduleId));
+        if (!schedule.isActive()) {
+            return schedule;
+        }
+        schedule.setActive(false);
+        return scheduleRepository.save(schedule);
+    }
+
     @Transactional
     public Schedule updateSchedule(
             Long userId,
@@ -130,6 +167,9 @@ public class ScheduleService {
         }
 
         if (mcpServerIds != null) {
+            if (mcpServerIds.isEmpty()) {
+                throw new IllegalArgumentException("В расписании должен быть хотя бы один MCP-сервер");
+            }
             Set<McpServer> resolved = resolveMcpServers(userId, mcpServerIds);
             schedule.setMcpServers(resolved);
         }

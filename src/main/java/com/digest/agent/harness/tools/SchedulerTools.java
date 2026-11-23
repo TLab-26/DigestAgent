@@ -77,6 +77,60 @@ public class SchedulerTools {
         return sb.toString().strip();
     }
 
+    @Tool(name = "list_schedules",
+          description = "Возвращает все расписания дайджестов текущего пользователя, включая приостановленные. "
+                  + "Используй, чтобы показать пользователю список его подписок вместе с состояниями.")
+    public String listSchedules(ToolContext toolContext) {
+        Long userId = requireUserId(toolContext);
+        ZoneId zoneId = resolveZoneId(toolContext);
+        List<Schedule> schedules = scheduleService.listSchedules(userId);
+        if (schedules.isEmpty()) {
+            return "Расписаний пока нет.";
+        }
+        StringBuilder sb = new StringBuilder("Все расписания:\n");
+        for (Schedule schedule : schedules) {
+            sb.append(formatSchedule(schedule, zoneId)).append('\n');
+        }
+        return sb.toString().strip();
+    }
+
+    @Tool(name = "get_schedule",
+          description = "Возвращает подробности одного расписания дайджеста текущего пользователя по его ID: "
+                  + "название, статус, cron, время запусков, шаблон промпта и MCP-серверы.")
+    public String getSchedule(
+            @ToolParam(description = "ID расписания, подробности которого нужно показать")
+            Long scheduleId,
+            ToolContext toolContext
+    ) {
+        Long userId = requireUserId(toolContext);
+        ZoneId zoneId = resolveZoneId(toolContext);
+        try {
+            return "Расписание:\n" + formatSchedule(scheduleService.getSchedule(userId, scheduleId), zoneId);
+        } catch (InvalidScheduleException | IllegalArgumentException exception) {
+            return "Не удалось получить расписание: " + exception.getMessage();
+        }
+    }
+
+    @Tool(name = "delete_schedule",
+          description = "Удаляет расписание дайджеста текущего пользователя по ID: новые запуски прекращаются, "
+                  + "но ранее сохранённые дайджесты остаются в истории. Перед вызовом обязательно получи явное "
+                  + "подтверждение пользователя, сообщив ему, что история сводок сохранится.")
+    public String deleteSchedule(
+            @ToolParam(description = "ID расписания, которое нужно удалить")
+            Long scheduleId,
+            ToolContext toolContext
+    ) {
+        Long userId = requireUserId(toolContext);
+        ZoneId zoneId = resolveZoneId(toolContext);
+        try {
+            Schedule deleted = scheduleService.deleteSchedule(userId, scheduleId);
+            return "Расписание удалено, новые запуски прекращены. История сводок сохранена:\n"
+                    + formatSchedule(deleted, zoneId);
+        } catch (InvalidScheduleException | IllegalArgumentException exception) {
+            return "Не удалось удалить расписание: " + exception.getMessage();
+        }
+    }
+
     @Tool(name = "update_schedule",
           description = "Редактирует существующее расписание текущего пользователя по ID: "
                   + "можно изменить название, 6-польный Spring cron, шаблон промпта, привязанные MCP-серверы "
