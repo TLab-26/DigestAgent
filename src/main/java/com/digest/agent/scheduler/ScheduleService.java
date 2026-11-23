@@ -71,7 +71,7 @@ public class ScheduleService {
         if (userId == null) {
             throw new IllegalArgumentException("Идентификатор пользователя не может быть пустым");
         }
-        return scheduleRepository.findByUserIdAndIsActiveTrueOrderByNextRunAtAscIdAsc(userId);
+        return scheduleRepository.findByUserIdAndActiveTrueOrderByNextRunAtAscIdAsc(userId);
     }
 
     @Transactional(readOnly = true)

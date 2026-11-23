@@ -31,7 +31,7 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
     List<Schedule> findByUserIdOrderByNextRunAtAscIdAsc(Long userId);
 
     @EntityGraph(attributePaths = "mcpServers")
-    List<Schedule> findByUserIdAndIsActiveTrueOrderByNextRunAtAscIdAsc(Long userId);
+    List<Schedule> findByUserIdAndActiveTrueOrderByNextRunAtAscIdAsc(Long userId);
 
     @EntityGraph(attributePaths = "mcpServers")
     Optional<Schedule> findByIdAndUserId(Long id, Long userId);
