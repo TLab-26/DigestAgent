@@ -1,110 +1,105 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 1240" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1396 878" role="img" aria-labelledby="title desc">
   <title id="title">Поиск по истории сводок</title>
-  <desc id="desc">Агент запрашивает вызов search_digest_history. Harness передаёт методу инструмента аргументы, ID владельца и часовой пояс. Метод вызывает сервис поиска и передаёт результат обратно Агенту через Harness.</desc>
+  <desc id="desc">ChatService запускает ход AgentHarnessService. LLM запрашивает search_digest_history, и ToolCallingManager вызывает проектируемый инструмент в DigestAgentTools. Сервис поиска получает эмбеддинг вопроса через OpenRouter и подбирает фрагменты через DigestChunkRepository. AgentHarnessService передаёт результат модели и возвращает ChatMessage в ChatService.</desc>
   <defs>
-    <marker id="call" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 10 5 0 10z" fill="#344b65"/></marker>
-    <marker id="open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 9 5 1 9" fill="none" stroke="#344b65" stroke-width="1.5"/></marker>
+    <marker id="call" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 10 5 0 10z" fill="#344b65"/>
+    </marker>
+    <marker id="reply" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M1 1 9 5 1 9" fill="none" stroke="#344b65" stroke-width="1.5"/>
+    </marker>
+    <style>
+      .call, .reply { fill: none; stroke: #344b65; stroke-width: 1.55; }
+      .call { marker-end: url(#call); }
+      .reply { stroke-dasharray: 5 4; marker-end: url(#reply); }
+    </style>
   </defs>
-  <rect width="1120" height="1240" fill="#fff"/>
-  <g font-family="Arial, sans-serif" fill="#162a40" font-size="14">
-    <text x="24" y="34" font-size="22" font-weight="700">Поиск по истории сводок</text>
-    <path d="M78 101 V1210 M236 101 V1210 M394 101 V1210 M552 101 V1210 M718 101 V1210 M882 101 V1210 M1042 101 V1210" fill="none" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 5"/>
-    <g text-anchor="middle" font-weight="700">
-      <rect x="13" y="55" width="130" height="46" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
-      <text x="78" y="83">Пользователь</text>
-      <rect x="171" y="55" width="130" height="46" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
-      <text x="236" y="83">Harness</text>
-      <rect x="329" y="55" width="130" height="46" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
-      <text x="394" y="83">Агент</text>
-      <rect x="477" y="55" width="150" height="46" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
-      <text x="552" y="75">Метод инструмента</text>
-      <text x="552" y="92" font-weight="400">search_digest_history</text>
-      <rect x="648" y="55" width="140" height="46" rx="4" fill="#eaf3ff" stroke="#839ab3"/>
-      <text x="718" y="83">Сервис поиска</text>
-      <rect x="817" y="55" width="130" height="46" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
-      <text x="882" y="75">Embedding API</text>
-      <text x="882" y="92" font-weight="400">OpenRouter</text>
-      <rect x="980" y="55" width="124" height="46" rx="4" fill="#edf6f0" stroke="#839ab3"/>
-      <text x="1042" y="83">PostgreSQL</text>
+  <rect width="1396" height="878" fill="#fff"/>
+  <g font-family="Arial, sans-serif" fill="#162a40" font-size="17">
+    <text x="24" y="34" font-size="24" font-weight="700">Поиск по истории сводок</text>
+    <path d="M81 125 V866 M246 125 V866 M411 125 V866 M591 125 V866 M781 125 V866 M934 125 V866 M1094 125 V866 M1283 125 V866" fill="none" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 5"/>
+    <g id="participants" text-anchor="middle" font-weight="700">
+      <rect x="18" y="55" width="126" height="70" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
+      <text x="81" y="84" font-size="16">ChatService</text>
+      <text x="81" y="104" font-size="14" font-weight="400">DigestAgent</text>
+      <rect x="158" y="55" width="176" height="70" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
+      <text x="246" y="84" font-size="16">AgentHarnessService</text>
+      <text x="246" y="104" font-size="14" font-weight="400">DigestAgent</text>
+      <rect x="348" y="55" width="126" height="70" rx="4" fill="#f4f0fb" stroke="#839ab3"/>
+      <text x="411" y="76" font-size="16">LLM</text>
+      <text x="411" y="95" font-size="14" font-weight="400">Spring AI</text>
+      <text x="411" y="113" font-size="14" font-weight="400">OpenRouter</text>
+      <rect x="505" y="55" width="172" height="70" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
+      <text x="591" y="84" font-size="16">ToolCallingManager</text>
+      <text x="591" y="104" font-size="14" font-weight="400">Spring AI</text>
+      <rect x="708" y="55" width="146" height="70" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
+      <text x="781" y="76" font-size="16">DigestAgentTools</text>
+      <text x="781" y="95" font-size="14" font-weight="400">DigestAgent</text>
+      <text x="781" y="113" font-size="14" font-weight="400">новый инструмент</text>
+      <rect x="868" y="55" width="132" height="70" rx="4" fill="#eaf3ff" stroke="#839ab3"/>
+      <text x="934" y="84" font-size="16">Сервис поиска</text>
+      <text x="934" y="104" font-size="14" font-weight="400">проектируется</text>
+      <rect x="1014" y="55" width="160" height="70" rx="4" fill="#eaf3ff" stroke="#839ab3"/>
+      <text x="1094" y="76" font-size="16">Клиент Embedding</text>
+      <text x="1094" y="95" font-size="14" font-weight="400">проектируется</text>
+      <text x="1094" y="113" font-size="14" font-weight="400">OpenRouter</text>
+      <rect x="1188" y="55" width="190" height="70" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
+      <text x="1283" y="76" font-size="15.5">DigestChunkRepository</text>
+      <text x="1283" y="95" font-size="13" font-weight="400">DigestAgent · Spring Data JPA</text>
+      <text x="1283" y="113" font-size="14" font-weight="400">новый запрос</text>
     </g>
-
-    <g fill="none" stroke="#839ab3">
-      <rect x="192" y="204" width="908" height="576"/>
-      <path d="M192 229 H231 L244 204"/>
-      <rect x="665" y="501" width="422" height="134"/>
-      <path d="M665 525 H700 L713 501"/>
-      <rect x="25" y="857" width="283" height="337"/>
-      <path d="M25 881 H60 L73 857"/>
-      <path d="M25 941 H308 M25 1021 H308 M25 1101 H308" stroke-dasharray="5 4"/>
+    <g id="activations" fill="#dbeaff" stroke="#5278a0">
+      <rect x="76" y="172" width="10" height="682" rx="1"/>
+      <rect x="241" y="178" width="10" height="676" rx="1"/>
+      <rect x="406" y="227" width="10" height="38" rx="1"/>
+      <rect x="406" y="776" width="10" height="39" rx="1"/>
+      <rect x="586" y="318" width="10" height="405" rx="1"/>
+      <rect x="776" y="373" width="10" height="311" rx="1"/>
+      <rect x="929" y="427" width="10" height="218" rx="1"/>
+      <rect x="1089" y="468" width="10" height="39" rx="1"/>
+      <rect x="1278" y="557" width="10" height="49" rx="1"/>
     </g>
-    <g font-size="13" font-weight="700" text-anchor="middle">
-      <text x="212" y="221">loop</text>
-      <text x="684" y="518">opt</text>
-      <text x="43" y="874">alt</text>
-    </g>
-
-    <g fill="#dbeaff" stroke="#5278a0">
-      <rect x="231" y="133" width="10" height="1061"/>
-      <rect x="389" y="174" width="10" height="96"/>
-      <rect x="547" y="326" width="10" height="402"/>
-      <rect x="713" y="384" width="10" height="299"/>
-      <rect x="877" y="431" width="10" height="44"/>
-      <rect x="1037" y="559" width="10" height="51"/>
-      <rect x="389" y="759" width="10" height="68"/>
-    </g>
-    <g fill="none" stroke="#344b65" stroke-width="1.55" marker-end="url(#call)">
-      <path d="M241 174 H389"/>
-      <path d="M241 326 H547"/>
-      <path d="M557 384 H713"/>
-      <path d="M723 431 H877"/>
-      <path d="M723 559 H1037"/>
-      <path d="M241 759 H389"/>
-    </g>
-    <g fill="none" stroke="#344b65" stroke-width="1.55" stroke-dasharray="5 4" marker-end="url(#open)">
-      <path d="M389 270 H241"/>
-      <path d="M877 475 H723"/>
-      <path d="M1037 610 H723"/>
-      <path d="M713 683 H557"/>
-      <path d="M547 728 H241"/>
-      <path d="M389 827 H241"/>
-    </g>
-    <g fill="none" stroke="#344b65" stroke-width="1.55" marker-end="url(#open)">
-      <path d="M78 133 H231"/>
-      <path d="M231 922 H78"/>
-      <path d="M231 1002 H78"/>
-      <path d="M231 1082 H78"/>
-      <path d="M231 1162 H78"/>
-    </g>
-    <g text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="4" stroke-linejoin="round">
-      <text x="154.5" y="124">Вопрос по истории</text>
-      <text x="315" y="165">Запрос из чата</text>
-      <text x="409" y="221" text-anchor="start" font-size="13">[первый вызов или требуется повтор поиска]</text>
-      <text x="315" y="244" font-size="13">Вызвать инструмент</text>
-      <text x="315" y="261" font-size="13">с аргументами</text>
-      <text x="315" y="299" font-size="13">search_digest_history</text>
-      <text x="315" y="317" font-size="13">Аргументы поиска</text>
-      <text x="473" y="299" font-size="13">ToolContext</text>
-      <text x="473" y="317" font-size="13">userId и timezone</text>
-      <text x="635" y="357">Выполнить поиск</text>
-      <text x="635" y="375" font-size="13">Запрос, userId, timezone</text>
-      <text x="800" y="422">POST /embeddings</text>
-      <text x="800" y="466">Вектор или ошибка</text>
-      <text x="731" y="518" text-anchor="start" font-size="13">[вектор получен]</text>
-      <text x="880" y="550">Найти фрагменты владельца за период</text>
-      <text x="880" y="601">Фрагменты и состояние индекса</text>
-      <text x="635" y="656">Результат поиска</text>
-      <text x="635" y="674" font-size="13">Статус, выдача, курсор</text>
-      <text x="473" y="719">Ответ инструмента</text>
-      <text x="315" y="750">Ответ инструмента</text>
-      <text x="315" y="818">Итоговый ответ</text>
-      <text x="93" y="887" text-anchor="start" font-size="13">[ok, есть ответ]</text>
-      <text x="154.5" y="913">Ответ со ссылками</text>
-      <text x="93" y="964" text-anchor="start" font-size="13">[ok, сведений нет]</text>
-      <text x="154.5" y="993">Сведений нет</text>
-      <text x="93" y="1044" text-anchor="start" font-size="13">[partial]</text>
-      <text x="154.5" y="1073">Частичный результат</text>
-      <text x="93" y="1124" text-anchor="start" font-size="13">[error]</text>
-      <text x="154.5" y="1153">Поиск не удался</text>
+    <g id="messages" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="4" stroke-linejoin="round">
+      <path d="M86 178 H241" class="call"/>
+      <text x="163.5" y="150">runChatTurn</text>
+      <text x="163.5" y="169" font-size="14">sessionId</text>
+      <path d="M251 227 H406" class="call"/>
+      <text x="328.5" y="199">call(prompt)</text>
+      <text x="328.5" y="218" font-size="14">Вопрос и инструменты</text>
+      <path d="M406 265 H251" class="reply"/>
+      <text x="328.5" y="255">tool_calls</text>
+      <path d="M251 318 H586" class="call"/>
+      <text x="328.5" y="290">executeToolCalls</text>
+      <text x="328.5" y="309" font-size="14">prompt, response</text>
+      <path d="M596 373 H776" class="call"/>
+      <text x="686" y="345">search_digest_history</text>
+      <text x="686" y="364" font-size="14">Аргументы и ToolContext</text>
+      <path d="M786 427 H929" class="call"/>
+      <text x="857.5" y="399">query, from, until</text>
+      <text x="857.5" y="418" font-size="14">userId и timezone</text>
+      <path d="M939 468 H1089" class="call"/>
+      <text x="1014" y="458">query</text>
+      <path d="M1089 507 H939" class="reply"/>
+      <text x="1014" y="497">Вектор вопроса</text>
+      <path d="M939 557 H1278" class="call"/>
+      <text x="1014" y="529">Вектор, userId</text>
+      <text x="1014" y="548" font-size="14">Границы периода</text>
+      <path d="M1278 606 H939" class="reply"/>
+      <text x="1188.5" y="578">Фрагменты сводок</text>
+      <text x="1188.5" y="597" font-size="14">score</text>
+      <path d="M929 645 H786" class="reply"/>
+      <text x="857.5" y="635">status и matches</text>
+      <path d="M776 684 H596" class="reply"/>
+      <text x="686" y="674">JSON результата</text>
+      <path d="M586 723 H251" class="reply"/>
+      <text x="501" y="713">ToolExecutionResult</text>
+      <path d="M251 776 H406" class="call"/>
+      <text x="328.5" y="748">call(prompt)</text>
+      <text x="328.5" y="767" font-size="14">ToolResponseMessage</text>
+      <path d="M406 815 H251" class="reply"/>
+      <text x="328.5" y="805">Текст ответа</text>
+      <path d="M241 854 H86" class="reply"/>
+      <text x="163.5" y="844">ChatMessage</text>
     </g>
   </g>
 </svg>
