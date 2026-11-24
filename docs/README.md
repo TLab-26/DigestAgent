@@ -7,6 +7,7 @@
   - [Нефункциональные требования (в работе)](project/in_progress/nonfunctional-requirements.md)
 - Проектирование
   - [Схема базы данных](design/database-schema.md)
+  - [Консольный чат](design/agent-harness.md)
   - [Embedding: сохранение сводок и поиск по истории](design/embedding.md)
 - Гайды
   - [Создание и оформление задачи](guides/new_task.md)
