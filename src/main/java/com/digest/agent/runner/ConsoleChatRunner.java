@@ -2,17 +2,22 @@ package com.digest.agent.runner;
 
 import com.digest.agent.domain.entity.ChatMessage;
 import com.digest.agent.domain.entity.ChatSession;
+import com.digest.agent.domain.enums.MessageRole;
 import com.digest.agent.service.ChatService;
+import com.digest.agent.service.DigestService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
+import org.springframework.core.env.Environment;
 
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Scanner;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Slf4j
 @Component
@@ -24,7 +29,22 @@ public class ConsoleChatRunner implements CommandLineRunner {
             .ofPattern("dd.MM.yyyy HH:mm")
             .withZone(ZoneId.systemDefault());
 
+    private static final Pattern DIGEST_LINK = Pattern.compile(
+            "\\[([^\\]\\n]*)\\]\\((" + Pattern.quote(DigestService.DIGEST_PATH) + "/[0-9]+)\\)");
+
     private final ChatService chatService;
+    private final Environment environment;
+
+    private String displayContent(ChatMessage message) {
+        if (message.getRole() != MessageRole.assistant || message.getContent() == null) {
+            return message.getContent();
+        }
+        String baseUrl = environment.getProperty("console.chat.base-url",
+                "http://localhost:" + environment.getRequiredProperty("local.server.port")
+                        + environment.getProperty("server.servlet.context-path", ""));
+        return DIGEST_LINK.matcher(message.getContent()).replaceAll(match ->
+                Matcher.quoteReplacement(match.group(1) + " (" + baseUrl + match.group(2) + ")"));
+    }
 
     @Override
     public void run(String... args) {
@@ -128,7 +148,7 @@ public class ConsoleChatRunner implements CommandLineRunner {
             try {
                 System.out.print("Ассистент: ");
                 ChatMessage reply = chatService.sendMessage(session.getId(), input);
-                System.out.println(reply.getContent());
+                System.out.println(displayContent(reply));
             } catch (Exception e) {
                 System.out.println("\n️ Ошибка: " + e.getMessage());
             }
@@ -149,7 +169,7 @@ public class ConsoleChatRunner implements CommandLineRunner {
                 case system -> "Система";
                 case tool -> "Tool";
             };
-            System.out.printf("[%s] %s%n", roleLabel, m.getContent());
+            System.out.printf("[%s] %s%n", roleLabel, displayContent(m));
         }
         System.out.println();
     }
