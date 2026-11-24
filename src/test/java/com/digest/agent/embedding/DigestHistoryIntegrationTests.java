@@ -266,15 +266,78 @@ class DigestHistoryIntegrationTests {
     }
 
     @Test
-    void defaultThresholdExcludesDemoScoreAndConfiguredThresholdIncludesIt() {
+    void defaultThresholdIncludesDemoScoreAndConfiguredThresholdCanExcludeIt() {
         User user = user();
         Digest digest = indexed(user, Instant.now());
         chunk(digest, 0, vector(0.77f, 0.6380439f));
         String query = vectorLiteral(vector(1, 0));
-        assertTrue(chunkRepository.search(user.getId(), null, null, query).matches().isEmpty());
-        assertEquals(digest.getId(), new DigestChunkSearchImpl(jdbcClient, 0.75)
-                .search(user.getId(), null, null, query).matches().getFirst().digestId());
+        assertEquals(digest.getId(), chunkRepository.search(user.getId(), null, null, query)
+                .matches().getFirst().digestId());
+        assertTrue(new DigestChunkSearchImpl(jdbcClient, 0.90)
+                .search(user.getId(), null, null, query).matches().isEmpty());
         assertThrows(IllegalArgumentException.class, () -> new DigestChunkSearchImpl(jdbcClient, Double.NaN));
+    }
+
+    @Test
+    void indexesSavedDigestsAndSearchesWithTheHttpEmbeddingClient() throws Exception {
+        String releaseDate = "Релиз Aurora перенесли. Новая дата релиза Aurora – 25 ноября.";
+        String reason = "Релиз Aurora перенесли. Причина переноса релиза Aurora – сбой сборки в CI.";
+        String unrelated = "Резервное копирование базы данных завершено. Тестовый стенд использует PostgreSQL 17.";
+        String question = "Когда выйдет Aurora и что задержало релиз?";
+        var inputs = new java.util.concurrent.ConcurrentLinkedQueue<String>();
+        var representations = Map.of(
+                "passage: " + releaseDate, vector(0.6889f, (float) Math.sqrt(1 - 0.6889 * 0.6889)),
+                "passage: " + reason, vector(0.6515f, (float) Math.sqrt(1 - 0.6515 * 0.6515)),
+                "passage: " + unrelated, vector(0.1422f, (float) Math.sqrt(1 - 0.1422 * 0.1422)),
+                "query: " + question, vector(1, 0));
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/api/v1/embeddings", exchange -> {
+            try (exchange) {
+                var request = mapper.readTree(exchange.getRequestBody());
+                assertEquals(OpenRouterEmbeddingClient.FREE_MODEL, request.path("model").asString());
+                var data = new ArrayList<Map<String, Object>>();
+                for (var item : request.path("input")) {
+                    String input = item.asString();
+                    inputs.add(input);
+                    float[] embedding = java.util.Arrays.copyOf(representations.get(input), 2048);
+                    data.add(Map.of("index", data.size(), "embedding", embedding));
+                }
+                byte[] body = mapper.writeValueAsString(Map.of("model", OpenRouterEmbeddingClient.FREE_MODEL,
+                        "data", data)).getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(200, body.length);
+                exchange.getResponseBody().write(body);
+            }
+        });
+        server.start();
+        try {
+            var httpClient = new OpenRouterEmbeddingClient(mapper, providerState,
+                    "http://127.0.0.1:" + server.getAddress().getPort() + "/api/v1",
+                    "test-key", OpenRouterEmbeddingClient.FREE_MODEL);
+            var indexer = new DigestIndexService(digestRepository, chunkRepository, transactions,
+                    httpClient, embeddingText, 60_000);
+            var history = new DigestHistoryService(httpClient, embeddingText, chunkRepository);
+            User owner = user();
+            Digest first = digestService.save(owner, null, "Дата", releaseDate);
+            Digest second = digestService.save(owner, null, "Причина", reason);
+            Digest otherTopic = digestService.save(owner, null, "База данных", unrelated);
+            for (Digest digest : List.of(first, second, otherTopic)) {
+                assertNull(digestRepository.findById(digest.getId()).orElseThrow().getIndexedContentHash());
+                indexer.index(digest.getId(), owner.getId());
+                assertEquals(OpenRouterEmbeddingClient.hash(digest.getContent()),
+                        digestRepository.findById(digest.getId()).orElseThrow().getIndexedContentHash());
+                assertEquals(List.of(0), chunkRepository.findChunkIndices(digest.getId(), owner.getId()));
+            }
+            var result = history.search(owner.getId(), ZoneId.of("Europe/Samara"), question, null, null);
+            assertEquals("ok", result.status());
+            assertEquals(List.of(first.getId(), second.getId()),
+                    result.matches().stream().map(DigestHistoryService.Match::digestId).toList());
+            assertEquals(List.of(releaseDate, reason), result.matches().stream()
+                    .map(DigestHistoryService.Match::text).toList());
+            assertEquals(List.of("passage: " + releaseDate, "passage: " + reason, "passage: " + unrelated,
+                    "query: " + question), List.copyOf(inputs));
+        } finally {
+            server.stop(0);
+        }
     }
 
     @Test

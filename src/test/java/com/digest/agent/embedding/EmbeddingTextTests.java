@@ -26,6 +26,19 @@ class EmbeddingTextTests {
     }
 
     @Test
+    void splitsDocumentedMockDigestAtTheExpectedBoundaries() throws Exception {
+        var text = new EmbeddingText();
+        try {
+            String line = "Сборка прошла.\n";
+            var fragments = text.split(line.repeat(150));
+            assertEquals(java.util.List.of(line.repeat(64), line.repeat(64), line.repeat(22)), fragments);
+            assertEquals(java.util.List.of(384, 384, 132), fragments.stream().map(text::countTokens).toList());
+        } finally {
+            text.close();
+        }
+    }
+
+    @Test
     void leavesShortMockDigestAsOneFragment() throws Exception {
         var text = new EmbeddingText();
         try {
