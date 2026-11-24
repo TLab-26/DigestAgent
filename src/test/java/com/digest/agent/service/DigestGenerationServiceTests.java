@@ -15,6 +15,8 @@ import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.model.tool.ToolCallingManager;
 import org.springframework.ai.tool.ToolCallback;
+import org.springframework.ai.openai.OpenAiChatOptions;
+import org.mockito.ArgumentCaptor;
 
 import java.util.List;
 import java.util.Optional;
@@ -70,6 +72,8 @@ class DigestGenerationServiceTests {
         when(source.connect(available)).thenReturn(reader);
         when(source.connect(unavailable)).thenReturn(failedReader);
         when(reader.tools()).thenReturn(List.of(mock(ToolCallback.class)));
+        var defaults = OpenAiChatOptions.builder().model("configured-model").build();
+        when(model.getOptions()).thenReturn(defaults);
         when(reader.wasRead()).thenReturn(true);
         when(failedReader.hasFailed()).thenReturn(true);
         when(failedReader.name()).thenReturn(unavailable.getName());
@@ -78,6 +82,12 @@ class DigestGenerationServiceTests {
         doThrow(new IllegalStateException()).when(failedReader).close();
 
         service.generate(1L, "Запрос", null);
+        var prompt = ArgumentCaptor.forClass(Prompt.class);
+        verify(model).call(prompt.capture());
+        var options = assertInstanceOf(OpenAiChatOptions.class, prompt.getValue().getOptions());
+        assertEquals("configured-model", options.getModel());
+        assertEquals(reader.tools(), options.getToolCallbacks());
+        assertNull(defaults.getToolCallbacks());
         verify(digests).save(owner, null, "Разовая сводка",
                 "Факт из источника\n\nНедоступные источники: Задачи.");
         verify(reader).close();

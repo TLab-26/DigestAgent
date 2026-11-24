@@ -124,7 +124,9 @@ public class DigestGenerationService {
                 Верни только текст сводки с фактами, датами и источниками.
                 """.formatted(now));
         List<Message> messages = List.of(instructions, new UserMessage(request));
-        var options = ToolCallingChatOptions.builder().toolCallbacks(tools).build();
+        var builder = chatModel.getOptions() instanceof ToolCallingChatOptions defaults
+                ? defaults.mutate() : ToolCallingChatOptions.builder();
+        var options = builder.toolCallbacks(tools).build();
         try {
             for (int step = 0; step < MAX_STEPS; step++) {
                 var prompt = new Prompt(messages, options);
