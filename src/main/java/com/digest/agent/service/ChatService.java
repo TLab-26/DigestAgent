@@ -7,17 +7,16 @@ import com.digest.agent.domain.enums.MessageRole;
 import com.digest.agent.harness.AgentHarnessService;
 import com.digest.agent.domain.repository.ChatMessageRepository;
 import com.digest.agent.domain.repository.ChatSessionRepository;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionOperations;
 
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
@@ -25,7 +24,6 @@ import java.util.concurrent.RejectedExecutionException;
 
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class ChatService {
 
     private final ChatSessionRepository sessionRepository;
@@ -34,12 +32,30 @@ public class ChatService {
     private final AgentHarnessService agentHarnessService;
     private final TransactionOperations transactionOperations;
     private final ChatModel chatModel;
-
-    private static final int KEEP_RECENT = 20;
-    private static final int SUMMARY_TRIGGER = 20;
-    private static final int SUMMARY_BATCH = 40;
-    private final Set<Long> summariesInFlight = ConcurrentHashMap.newKeySet();
     private final Executor summaryExecutor;
+
+    private static final int KEEP_RECENT     = 20;
+    private static final int SUMMARY_TRIGGER = 20;
+    private static final int SUMMARY_BATCH   = 40;
+    private final Set<Long> summariesInFlight = ConcurrentHashMap.newKeySet();
+
+    public ChatService(
+            ChatSessionRepository sessionRepository,
+            ChatMessageRepository messageRepository,
+            UserService userService,
+            AgentHarnessService agentHarnessService,
+            TransactionOperations transactionOperations,
+            ChatModel chatModel,
+            @Qualifier("summaryExecutor") Executor summaryExecutor
+    ) {
+        this.sessionRepository = sessionRepository;
+        this.messageRepository = messageRepository;
+        this.userService = userService;
+        this.agentHarnessService = agentHarnessService;
+        this.transactionOperations = transactionOperations;
+        this.chatModel = chatModel;
+        this.summaryExecutor = summaryExecutor;
+    }
 
     @Transactional(readOnly = true)
     public List<ChatSession> getSessions() {
@@ -145,6 +161,8 @@ public class ChatService {
                 cut--;
             }
             if (cut <= 0) {
+                Long newCheckpointId = messages.get(messages.size() - KEEP_RECENT - 1).getId();
+                sessionRepository.updateSummaryUntilMessageId(sessionId,newCheckpointId);
                 return;
             }
             List<ChatMessage> toSummarize = messages.subList(0, cut);
@@ -190,15 +208,11 @@ public class ChatService {
 
             Long newCheckpointId = toSummarize.get(toSummarize.size() - 1).getId();
 
-            ChatSession fresh = sessionRepository.findById(sessionId).orElse(null);
-            if (fresh == null
-                    || !Objects.equals(fresh.getSummaryUntilMessageId(), lastSummarizedId)) {
-                log.info("Сессия {}: чекпоинт уже сдвинут, запись пропущена", sessionId);
+            int updated = sessionRepository.updateSummaryIfNewer(sessionId, newCheckpointId, newSummary);
+            if (updated == 0) {
+                log.info("Сессия {}: чекпоинт уже сдвинут вперёд, запись пропущена", sessionId);
                 return;
             }
-            fresh.setSummary(newSummary);
-            fresh.setSummaryUntilMessageId(newCheckpointId);
-            sessionRepository.save(fresh);
 
             log.info("Сессия {}: сжато {} сообщений, чекпоинт {} → {}",
                     sessionId, toSummarize.size(), lastSummarizedId, newCheckpointId);

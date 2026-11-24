@@ -247,13 +247,8 @@ class ChatServiceTests {
         when(response.getResult().getOutput().getText()).thenReturn("new summary");
         when(chatModel.call(any(Prompt.class))).thenReturn(response);
 
-        ChatSession freshSession = ChatSession.builder()
-                .id(sessionId)
-                .summaryUntilMessageId(0L)
-                .summary("old summary")
-                .build();
-        when(sessionRepository.findById(sessionId))
-                .thenReturn(Optional.of(session), Optional.of(freshSession));
+        when(sessionRepository.updateSummaryIfNewer(eq(sessionId), eq(5L), eq("new summary")))
+                .thenReturn(1);
 
         chatService.summarizeHistory(sessionId);
 
@@ -263,13 +258,10 @@ class ChatServiceTests {
         assertTrue(promptText.contains("old summary"));
         assertTrue(promptText.contains("msg1"));
 
-        ArgumentCaptor<ChatSession> sessionCaptor = ArgumentCaptor.forClass(ChatSession.class);
-        verify(sessionRepository).save(sessionCaptor.capture());
-        ChatSession saved = sessionCaptor.getValue();
-        assertEquals("new summary", saved.getSummary());
-        assertEquals(5L, saved.getSummaryUntilMessageId());
-    }
+        verify(sessionRepository).updateSummaryIfNewer(sessionId, 5L, "new summary");
 
+        verify(sessionRepository, never()).save(any());
+    }
     @Test
     void summarizeHistory_emptyHistoryText_doesNotCallModel() {
         session.setSummaryUntilMessageId(0L);
