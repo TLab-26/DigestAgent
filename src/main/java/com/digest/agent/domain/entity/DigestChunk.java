@@ -38,7 +38,7 @@ public class DigestChunk {
     private String chunkText;
 
     /**
-     * Векторное представление чанка (vector(1024) для BAAI/bge-m3).
+     * Векторное представление чанка (vector(1024)).
      * Хранится в строковом формате '[0.123, -0.456, ...]' с приведением ?::vector.
      */
     @Column(name = "embedding", nullable = false, columnDefinition = "vector(1024)")

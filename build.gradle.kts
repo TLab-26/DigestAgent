@@ -1,3 +1,7 @@
+import java.net.URI
+import java.security.MessageDigest
+import java.util.HexFormat
+
 plugins {
 	java
 	id("org.springframework.boot") version "4.1.2"
@@ -28,7 +32,9 @@ dependencies {
 	implementation("org.flywaydb:flyway-database-postgresql")
 	implementation("org.springframework.ai:spring-ai-starter-model-openai")
 	implementation("org.springframework.ai:spring-ai-starter-vector-store-pgvector")
+	implementation("io.modelcontextprotocol.sdk:mcp:2.0.0")
 	implementation("com.cronutils:cron-utils:9.2.1")
+	implementation("ai.djl.huggingface:tokenizers:0.40.0")
 
 	compileOnly("org.projectlombok:lombok")
 	runtimeOnly("org.postgresql:postgresql")
@@ -37,6 +43,8 @@ dependencies {
 	testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-flyway-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
+	testImplementation("org.testcontainers:testcontainers-postgresql")
+	testImplementation("org.testcontainers:testcontainers-junit-jupiter")
 	testCompileOnly("org.projectlombok:lombok")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 	testAnnotationProcessor("org.projectlombok:lombok")
@@ -50,4 +58,29 @@ dependencyManagement {
 
 tasks.withType<Test> {
 	useJUnitPlatform()
+}
+
+val downloadEmbeddingTokenizer = tasks.register("downloadEmbeddingTokenizer") {
+	val tokenizerUrl = "https://huggingface.co/nvidia/Nemotron-3.5-Embed-1B-BF16/resolve/e24ca1e346bcc53572bd7bdc02b3e8ebf66c197c/tokenizer.json"
+	val checksum = "b78fc125e4896d169ab6683914ba1e9515eed36a65faffa2421d4cdb3061de02"
+	val output = layout.buildDirectory.file("tokenizer/tokenizer.json")
+	inputs.property("checksum", checksum)
+	outputs.file(output)
+	doLast {
+		val connection = URI.create(tokenizerUrl).toURL().openConnection()
+		connection.connectTimeout = 15_000
+		connection.readTimeout = 30_000
+		val bytes = connection.getInputStream().use { it.readBytes() }
+		val actual = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
+		check(actual == checksum) { "Unexpected Nemotron tokenizer checksum" }
+		val file = output.get().asFile
+		file.parentFile.mkdirs()
+		file.writeBytes(bytes)
+	}
+}
+
+tasks.processResources {
+	from(downloadEmbeddingTokenizer) {
+		into("embedding")
+	}
 }

@@ -4,10 +4,6 @@ spring:
   config:
     import: "optional:file:.env[.properties]"
 
-  # ПРи реализации в Web, а не консоли убрать
-  main:
-    web-application-type: none
-
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/digest_db}
     username: ${SPRING_DATASOURCE_USERNAME:postgres}
@@ -45,6 +41,7 @@ console:
     enabled: true
 
 server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
   port: ${SERVER_PORT:8080}
   shutdown: graceful
 
@@ -53,6 +50,11 @@ agent:
     max-steps: 5
 
 digest:
+  embedding:
+    model: ${EMBEDDING_MODEL:nvidia/nemotron-3.5-embed-1b:free}
+    poll-delay-ms: ${EMBEDDING_POLL_DELAY_MS:60000}
+    batch-size: ${EMBEDDING_BATCH_SIZE:20}
+    min-score: ${EMBEDDING_MIN_SCORE:0.90}
   scheduler:
     poll-delay-ms: ${SCHEDULER_POLL_DELAY_MS:10000}
     workers: ${SCHEDULER_WORKERS:4}
