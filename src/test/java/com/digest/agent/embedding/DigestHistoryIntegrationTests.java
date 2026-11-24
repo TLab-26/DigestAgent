@@ -333,6 +333,8 @@ class DigestHistoryIntegrationTests {
                     result.matches().stream().map(DigestHistoryService.Match::digestId).toList());
             assertEquals(List.of(releaseDate, reason), result.matches().stream()
                     .map(DigestHistoryService.Match::text).toList());
+            assertEquals(0.6889, result.matches().get(0).score(), 1e-6);
+            assertEquals(0.6515, result.matches().get(1).score(), 1e-6);
             assertEquals(List.of("passage: " + releaseDate, "passage: " + reason, "passage: " + unrelated,
                     "query: " + question), List.copyOf(inputs));
         } finally {
@@ -460,12 +462,18 @@ class DigestHistoryIntegrationTests {
             assertTrue(reply.getContent().contains("сбой сборки в CI"));
             assertTrue(chatService.getMessages(historySession.getId()).stream()
                     .anyMatch(message -> reply.getId().equals(message.getId())));
-            for (Digest digest : digests) {
-                assertTrue(reply.getContent().contains("/digests/" + digest.getId()));
-                mvc.perform(get("/digests/{digestId}", digest.getId()))
-                        .andExpect(status().isOk())
-                        .andExpect(content().string(org.hamcrest.Matchers.containsString(digest.getContent())));
+            var links = java.util.regex.Pattern.compile("\\]\\((/digests/\\d+)\\)").matcher(reply.getContent());
+            var contentsByLink = digests.stream().collect(Collectors.toMap(
+                    digest -> "/digests/" + digest.getId(), Digest::getContent));
+            var checkedLinks = new ArrayList<String>();
+            while (links.find()) {
+                String path = links.group(1);
+                assertTrue(contentsByLink.containsKey(path), "Неизвестная ссылка в ответе: " + path);
+                mvc.perform(get(path)).andExpect(status().isOk())
+                        .andExpect(content().string(org.hamcrest.Matchers.containsString(contentsByLink.get(path))));
+                checkedLinks.add(path);
             }
+            assertEquals(2, checkedLinks.size());
             var otherDigest = digestService.save(user(), null, "Другая сводка", "Другие данные");
             mvc.perform(get("/digests/{digestId}", otherDigest.getId())).andExpect(status().isNotFound());
 
