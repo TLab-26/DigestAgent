@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 910" role="img" aria-labelledby="title desc">
   <title id="title">Фоновая проверка индекса сводок</title>
-  <desc id="desc">Фоновая задача получает ID сводок с indexed_content_hash IS NULL и передаёт задачи в ThreadPoolTaskExecutor. Сервис индексации читает текст из digests, получает векторы через клиент Embedding и записывает фрагменты и хеш в PostgreSQL.</desc>
+  <desc id="desc">Фоновая задача получает ID непустых сводок без актуального индекса, для которых разрешена попытка. Сервис индексации продолжает с недостающих фрагментов и сохраняет хеш после последнего пакета.</desc>
   <defs>
     <marker id="call" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
       <path d="M0 0 10 5 0 10z" fill="#344b65"/>
@@ -21,26 +21,24 @@
     <path d="M110 125 V894 M320 125 V894 M515 125 V894 M735 125 V894 M998 125 V894 M1210 125 V894" fill="none" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 5"/>
     <g id="participants" text-anchor="middle" font-weight="700">
       <rect x="18" y="55" width="184" height="70" rx="4" fill="#eaf3ff" stroke="#839ab3"/>
-      <text x="110" y="76" font-size="16">Фоновая задача</text>
-      <text x="110" y="95" font-size="14" font-weight="400">проектируется</text>
+      <text x="110" y="76" font-size="16">DigestIndexWorker</text>
+      <text x="110" y="95" font-size="14" font-weight="400">checkDigests()</text>
       <text x="110" y="113" font-size="14" font-weight="400">по заданному интервалу</text>
       <rect x="223" y="55" width="194" height="70" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
       <text x="320" y="76" font-size="16">DigestRepository</text>
       <text x="320" y="95" font-size="13" font-weight="400">DigestAgent · Spring Data JPA</text>
-      <text x="320" y="113" font-size="14" font-weight="400">новая выборка</text>
+      <text x="320" y="113" font-size="14" font-weight="400">findPendingIndex</text>
       <rect x="438" y="55" width="154" height="70" rx="4" fill="#eaf5ef" stroke="#839ab3"/>
       <text x="515" y="96" font-size="16">PostgreSQL</text>
       <rect x="646" y="55" width="178" height="70" rx="4" fill="#eaf3ff" stroke="#839ab3"/>
-      <text x="735" y="76" font-size="16">Пул индексации</text>
+      <text x="735" y="76" font-size="15">digestIndexExecutor</text>
       <text x="735" y="95" font-size="13" font-weight="400">ThreadPoolTaskExecutor</text>
-      <text x="735" y="113" font-size="14" font-weight="400">проектируется</text>
       <rect x="908" y="55" width="180" height="70" rx="4" fill="#eaf3ff" stroke="#839ab3"/>
-      <text x="998" y="84" font-size="16">Сервис индексации</text>
-      <text x="998" y="104" font-size="14" font-weight="400">проектируется</text>
-      <rect x="1126" y="55" width="168" height="70" rx="4" fill="#eaf3ff" stroke="#839ab3"/>
-      <text x="1210" y="76" font-size="16">Клиент Embedding</text>
-      <text x="1210" y="95" font-size="14" font-weight="400">проектируется</text>
-      <text x="1210" y="113" font-size="14" font-weight="400">OpenRouter</text>
+      <text x="998" y="84" font-size="16">DigestIndexService</text>
+      <text x="998" y="104" font-size="14" font-weight="400">DigestAgent</text>
+      <rect x="1112" y="55" width="196" height="70" rx="4" fill="#eaf3ff" stroke="#839ab3"/>
+      <text x="1210" y="84" font-size="13.5">OpenRouterEmbeddingClient</text>
+      <text x="1210" y="104" font-size="14" font-weight="400">HTTP</text>
     </g>
 
     <g id="fragments" fill="none" stroke="#839ab3">
@@ -48,6 +46,8 @@
       <path d="M25 371 H67 L83 344"/>
       <rect x="42" y="451" width="801" height="65"/>
       <path d="M42 477 H83 L99 451"/>
+      <rect x="489" y="695" width="759" height="203"/>
+      <path d="M489 719 H529 L544 695"/>
     </g>
     <g font-size="15" paint-order="stroke" stroke="#fff" stroke-width="4" stroke-linejoin="round">
       <text x="51" y="363" text-anchor="middle" font-weight="700">loop</text>
@@ -56,6 +56,8 @@
       <text x="136" y="470">[очередь заполнена]</text>
       <text x="215" y="490" text-anchor="middle">Следующая проверка</text>
       <text x="215" y="508" text-anchor="middle">начнётся с этой сводки</text>
+      <text x="512" y="713" font-size="13" text-anchor="middle" font-weight="700">loop</text>
+      <text x="555" y="713" font-size="14">[есть недостающие фрагменты]</text>
     </g>
     <g id="activations" fill="#dbeaff" stroke="#5278a0">
       <rect x="105" y="139" width="10" height="393" rx="1"/>
@@ -70,11 +72,11 @@
     </g>
     <g id="messages" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="4" stroke-linejoin="round">
       <path d="M115 180 H315" class="call"/>
-      <text x="215" y="152">Выбрать пачку</text>
+      <text x="215" y="152" font-size="15">findPendingIndex</text>
       <text x="215" y="171" font-size="14">после последнего id</text>
       <path d="M325 226 H510" class="call"/>
-      <text x="417.5" y="198" font-size="15">indexed_content_hash</text>
-      <text x="417.5" y="217" font-size="14">IS NULL</text>
+      <text x="417.5" y="198" font-size="13">Непустые сводки без индекса</text>
+      <text x="417.5" y="217" font-size="14">Попытка разрешена</text>
       <path d="M510 268 H325" class="reply"/>
       <text x="417.5" y="258">id, user_id</text>
       <path d="M315 318 H115" class="reply"/>
@@ -87,22 +89,23 @@
       <text x="625" y="432">Принята или отклонена</text>
 
       <path d="M740 589 H993" class="async"/>
-      <text x="866.5" y="561">Выполнить задачу</text>
+      <text x="866.5" y="561">index</text>
       <text x="866.5" y="580" font-size="14">digestId, userId</text>
       <path d="M993 636 H520" class="call"/>
       <text x="866.5" y="626">Прочитать digests</text>
       <path d="M520 690 H993" class="reply"/>
-      <text x="625" y="662">content</text>
+      <text x="625" y="650" font-size="14">content</text>
+      <text x="625" y="666" font-size="14">Готовые chunkIndex</text>
       <text x="625" y="681" font-size="14">indexed_content_hash</text>
       <path d="M1003 739 H1205" class="call"/>
-      <text x="1104" y="729">Фрагменты текста</text>
+      <text x="1104" y="729">Недостающий пакет</text>
       <path d="M1205 781 H1003" class="reply"/>
-      <text x="1104" y="771">Векторы</text>
+      <text x="1104" y="771">Векторы пакета</text>
       <path d="M993 844 H520" class="call"/>
-      <text x="866.5" y="816">Записать digest_chunks</text>
-      <text x="866.5" y="835" font-size="14">и indexed_content_hash</text>
+      <text x="866.5" y="816">Записать пакет</text>
+      <text x="866.5" y="835" font-size="14">Хеш после последнего</text>
       <path d="M520 884 H993" class="reply"/>
-      <text x="625" y="874">Индекс записан</text>
+      <text x="625" y="874">Пакет записан</text>
     </g>
   </g>
 </svg>
