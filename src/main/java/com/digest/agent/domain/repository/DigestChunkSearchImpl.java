@@ -17,7 +17,7 @@ public class DigestChunkSearchImpl implements DigestChunkSearch {
     private final double minScore;
 
     public DigestChunkSearchImpl(JdbcClient jdbcClient,
-                                 @Value("${digest.embedding.min-score:0.90}") double minScore) {
+                                 @Value("${digest.embedding.min-score:0.60}") double minScore) {
         if (!Double.isFinite(minScore) || minScore < 0 || minScore > 1) {
             throw new IllegalArgumentException("Порог сходства для сводок должен быть от 0 до 1");
         }
