@@ -5,6 +5,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
@@ -26,6 +28,17 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
 
     @Query(value = "select * from schedules where id = :id for update skip locked", nativeQuery = true)
     Optional<Schedule> findForExecution(@Param("id") Long id);
+
+    @Transactional
+    @Modifying
+    @Query(value = """
+            update schedules set locked_until = :retryAt
+            where id = :id and is_active
+              and next_run_at is not distinct from :storedNextRunAt
+              and (locked_until is null or locked_until <= :now)
+            """, nativeQuery = true)
+    void deferFailedRun(@Param("id") Long id, @Param("storedNextRunAt") Instant storedNextRunAt,
+                        @Param("now") Instant now, @Param("retryAt") Instant retryAt);
 
     @EntityGraph(attributePaths = "mcpServers")
     List<Schedule> findByUserIdAndIsActiveTrueOrderByNextRunAtAscIdAsc(Long userId);
