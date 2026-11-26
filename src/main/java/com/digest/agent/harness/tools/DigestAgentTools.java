@@ -4,6 +4,7 @@ import com.digest.agent.domain.entity.McpServer;
 import com.digest.agent.domain.entity.User;
 import com.digest.agent.domain.repository.McpServerRepository;
 import com.digest.agent.domain.repository.UserRepository;
+import com.digest.agent.mcp.McpRegistrationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
@@ -26,6 +27,17 @@ public class DigestAgentTools {
     private final McpServerRepository mcpServerRepository;
     private final UserRepository userRepository;
     private final TransactionOperations transactionOperations;
+    private final McpRegistrationService mcpRegistrationService;
+
+    @Tool(name = "register_mcp_server",
+            description = "Подключает MCP-источник по явно указанному пользователем URL. Вызывай только по просьбе подключить этот источник.")
+    public String registerMcpServer(
+            @ToolParam(description = "Краткое название источника") String name,
+            @ToolParam(description = "Полный HTTP(S) URL MCP-эндпоинта, указанный пользователем") String url,
+            ToolContext toolContext) {
+        var server = mcpRegistrationService.register(requireUserId(toolContext), name, url);
+        return "Источник %s [id=%d], статус: %s.".formatted(server.getName(), server.getId(), server.getStatus());
+    }
 
     @Tool(name = "list_mcp_servers",
           description = "Возвращает список подключённых пользователем MCP-серверов источников данных и их статусы")
