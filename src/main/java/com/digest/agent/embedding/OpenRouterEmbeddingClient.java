@@ -11,7 +11,6 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import javax.net.ssl.SSLException;
-import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -28,12 +27,16 @@ import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 @Slf4j
 @Component
 public class OpenRouterEmbeddingClient {
 
     private static final String FREE_SUFFIX = ":free";
+    private static final String SUPPORTED_MODEL = "nvidia/nemotron-3.5-embed-1b" + FREE_SUFFIX;
     private static final int MODEL_DIMENSION = 2048;
     private static final int INDEX_DIMENSION = 1024;
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
@@ -101,7 +104,7 @@ public class OpenRouterEmbeddingClient {
     }
 
     private void checkAvailable() {
-        if (uri == null || !model.endsWith(FREE_SUFFIX) || apiKey.isBlank() || "demo_key".equals(apiKey)) {
+        if (uri == null || !SUPPORTED_MODEL.equals(model) || apiKey.isBlank() || "demo_key".equals(apiKey)) {
             throw unavailable("CONFIGURATION", false, true, null);
         }
         EmbeddingProviderState.State state = providerState.find(configId);
@@ -122,13 +125,20 @@ public class OpenRouterEmbeddingClient {
                 .build();
         HttpResponse<String> response;
         long start = System.nanoTime();
+        var pending = httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString());
         try {
-            response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-        } catch (SSLException exception) {
-            throw unavailable("TLS_ERROR", false, false, exception);
-        } catch (IOException exception) {
-            throw unavailable("CONNECTION", true, false, exception);
+            response = pending.get(timeout.toNanos(), TimeUnit.NANOSECONDS);
+        } catch (TimeoutException exception) {
+            pending.cancel(true);
+            throw unavailable("TIMEOUT", true, false, exception);
+        } catch (ExecutionException exception) {
+            Throwable cause = exception.getCause();
+            if (cause instanceof SSLException) {
+                throw unavailable("TLS_ERROR", false, false, cause);
+            }
+            throw unavailable("CONNECTION", true, false, cause);
         } catch (InterruptedException exception) {
+            pending.cancel(true);
             Thread.currentThread().interrupt();
             throw unavailable("INTERRUPTED", true, true, exception);
         }

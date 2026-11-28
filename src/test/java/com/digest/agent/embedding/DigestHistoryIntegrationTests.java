@@ -315,7 +315,7 @@ class DigestHistoryIntegrationTests {
 
     @Test
     void indexesSavedDigestsAndSearchesWithTheHttpEmbeddingClient() throws Exception {
-        String model = "example/integration-embedding:free";
+        String model = "nvidia/nemotron-3.5-embed-1b:free";
         String releaseDate = "Релиз Aurora перенесли. Новая дата релиза Aurora – 25 ноября.";
         String reason = "Релиз Aurora перенесли. Причина переноса релиза Aurora – сбой сборки в CI.";
         String unrelated = "Резервное копирование базы данных завершено. Тестовый стенд использует PostgreSQL 17.";

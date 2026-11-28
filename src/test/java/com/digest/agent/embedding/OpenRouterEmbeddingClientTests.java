@@ -18,6 +18,9 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -26,7 +29,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 class OpenRouterEmbeddingClientTests {
-    private static final String TEST_MODEL_ID = "example/embedding";
+    private static final String TEST_MODEL_ID = "nvidia/nemotron-3.5-embed-1b";
     private static final String REQUEST_MODEL = TEST_MODEL_ID + ":free";
 
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
@@ -51,6 +54,7 @@ class OpenRouterEmbeddingClientTests {
                 output.write(body);
             }
         });
+        server.setExecutor(task -> Thread.startVirtualThread(task));
         server.start();
         when(state.find(anyString())).thenReturn(new EmbeddingProviderState.State(null, false));
         client = client(REQUEST_MODEL);
@@ -82,6 +86,40 @@ class OpenRouterEmbeddingClientTests {
         replies.add(new Reply(200, response(TEST_MODEL_ID, item(0, 1, 0)), null));
         assertEquals(1f, client.embed(List.of("query: вопрос")).getFirst()[0]);
         assertEquals(2, bodies.size());
+    }
+
+    @Test
+    void retriesWhenResponseHeadersArriveButBodyStalls() {
+        var attempts = new AtomicInteger();
+        var finished = new CountDownLatch(1);
+        server.createContext("/slow/embeddings", exchange -> {
+            try (exchange) {
+                exchange.getRequestBody().readAllBytes();
+                byte[] body = response(REQUEST_MODEL, item(0, 1, 0)).getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(200, body.length);
+                var output = exchange.getResponseBody();
+                if (attempts.incrementAndGet() == 1) {
+                    output.write(body, 0, 1);
+                    output.flush();
+                    try {
+                        finished.await(15, TimeUnit.SECONDS);
+                    } catch (InterruptedException exception) {
+                        Thread.currentThread().interrupt();
+                    }
+                    output.write(body, 1, body.length - 1);
+                    return;
+                }
+                output.write(body);
+            }
+        });
+        var slowClient = new OpenRouterEmbeddingClient(jsonMapper, state,
+                "http://127.0.0.1:" + server.getAddress().getPort() + "/slow", "test-key", REQUEST_MODEL);
+        try {
+            assertEquals(1f, slowClient.embed(List.of("query: вопрос")).getFirst()[0]);
+            assertEquals(2, attempts.get());
+        } finally {
+            finished.countDown();
+        }
     }
 
     @Test
@@ -155,6 +193,7 @@ class OpenRouterEmbeddingClientTests {
                 "invalid", "test-key", REQUEST_MODEL);
         assertFalse(unconfigured.isAvailable());
         assertFalse(client(" ").isAvailable());
+        assertFalse(client("other-model:free").isAvailable());
         assertThrows(IllegalArgumentException.class, () -> client.embed(List.of()));
         verifyNoInteractions(state);
     }
