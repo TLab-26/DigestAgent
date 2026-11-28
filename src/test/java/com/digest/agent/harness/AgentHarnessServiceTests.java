@@ -1,0 +1,527 @@
+package com.digest.agent.harness;
+
+import com.digest.agent.domain.entity.ChatMessage;
+import com.digest.agent.domain.entity.ChatSession;
+import com.digest.agent.domain.entity.McpServer;
+import com.digest.agent.domain.entity.User;
+import com.digest.agent.domain.enums.McpStatus;
+import com.digest.agent.domain.enums.MessageRole;
+import com.digest.agent.domain.repository.ChatMessageRepository;
+import com.digest.agent.domain.repository.ChatSessionRepository;
+import com.digest.agent.domain.repository.McpServerRepository;
+import com.digest.agent.domain.repository.UserRepository;
+import com.digest.agent.harness.tools.DigestAgentTools;
+import com.digest.agent.harness.tools.SchedulerTools;
+import com.digest.agent.embedding.DigestHistoryService;
+import com.digest.agent.mcp.McpRegistrationService;
+import com.digest.agent.scheduler.ScheduleService;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.SystemMessage;
+import org.springframework.ai.chat.messages.ToolResponseMessage;
+import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.model.tool.DefaultToolExecutionResult;
+import org.springframework.ai.model.tool.ToolCallingChatOptions;
+import org.springframework.ai.model.tool.ToolCallingManager;
+import org.springframework.transaction.support.TransactionOperations;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+class AgentHarnessServiceTests {
+
+    private final ChatModel chatModel = mock(ChatModel.class);
+    private final ToolCallingManager toolCallingManager = mock(ToolCallingManager.class);
+    private final ChatSessionRepository sessionRepository = mock(ChatSessionRepository.class);
+    private final ChatMessageRepository messageRepository = mock(ChatMessageRepository.class);
+    private final McpServerRepository mcpServerRepository = mock(McpServerRepository.class);
+    private final UserRepository userRepository = mock(UserRepository.class);
+    private final McpRegistrationService mcpRegistrationService = mock(McpRegistrationService.class);
+    private final ScheduleService scheduleService = mock(ScheduleService.class);
+    private final ChatHistoryMapper historyMapper = new ChatHistoryMapper(JsonMapper.builder().build());
+
+    private AgentHarnessService createService(ToolCallingManager manager, int maxSteps) {
+        DigestAgentTools digestTools = new DigestAgentTools(
+                mcpServerRepository,
+                userRepository,
+                TransactionOperations.withoutTransaction(),
+                mcpRegistrationService,
+                mock(DigestHistoryService.class)
+        );
+        SchedulerTools schedulerTools = new SchedulerTools(scheduleService);
+        return new AgentHarnessService(
+                chatModel,
+                manager,
+                sessionRepository,
+                messageRepository,
+                digestTools,
+                schedulerTools,
+                historyMapper,
+                TransactionOperations.withoutTransaction(),
+                maxSteps
+        );
+    }
+
+    private ChatSession session(Long id, User user, String summary) {
+        return ChatSession.builder()
+                .id(id)
+                .user(user)
+                .summary(summary)
+                .updatedAt(Instant.parse("2026-11-20T00:00:00Z"))
+                .build();
+    }
+
+    private ChatResponse textResponse(String text) {
+        return new ChatResponse(List.of(new Generation(new AssistantMessage(text))));
+    }
+
+    private ChatResponse toolCallResponse(String text, List<AssistantMessage.ToolCall> toolCalls) {
+        AssistantMessage assistantMessage = AssistantMessage.builder()
+                .content(text)
+                .toolCalls(toolCalls)
+                .build();
+        return new ChatResponse(List.of(new Generation(assistantMessage)));
+    }
+
+    @Test
+    void runChatTurnThrowsWhenSessionNotFound() {
+        AgentHarnessService service = createService(toolCallingManager, 5);
+        when(sessionRepository.findById(404L)).thenReturn(Optional.empty());
+
+        IllegalArgumentException ex = assertThrows(
+                IllegalArgumentException.class,
+                () -> service.runChatTurn(404L)
+        );
+        assertTrue(ex.getMessage().contains("404"));
+        verifyNoInteractions(chatModel, toolCallingManager);
+    }
+
+    @Test
+    void runChatTurnReturnsDirectAnswerAndBuildsPromptWithReversedHistoryAndContext() {
+        AgentHarnessService service = createService(toolCallingManager, 5);
+        User user = User.builder()
+                .id(1L)
+                .username("dev")
+                .timezone("Europe/Samara")
+                .profileSummary("Пишет на Java")
+                .build();
+        ChatSession chatSession = session(10L, user, "Обсуждали дайджест");
+
+        ChatMessage newerUser = ChatMessage.builder().role(MessageRole.user).content("Новый вопрос").build();
+        ChatMessage olderAssistant = ChatMessage.builder().role(MessageRole.assistant).content("Прошлый ответ").build();
+        ChatMessage oldestUser = ChatMessage.builder().role(MessageRole.user).content("Первый вопрос").build();
+
+        when(sessionRepository.findById(10L)).thenReturn(Optional.of(chatSession));
+        when(messageRepository.findTop20BySessionIdOrderByCreatedAtDesc(10L))
+                .thenReturn(List.of(newerUser, olderAssistant, oldestUser));
+        when(chatModel.call(any(Prompt.class))).thenReturn(textResponse("Готово"));
+        when(messageRepository.save(any(ChatMessage.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ChatMessage saved = service.runChatTurn(10L);
+
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).call(promptCaptor.capture());
+        verifyNoInteractions(toolCallingManager);
+
+        Prompt prompt = promptCaptor.getValue();
+        List<Message> instructions = prompt.getInstructions();
+        assertEquals(4, instructions.size());
+        SystemMessage systemMessage = assertInstanceOf(SystemMessage.class, instructions.get(0));
+        assertTrue(systemMessage.getText().contains("Europe/Samara"));
+        assertTrue(systemMessage.getText().contains("Пишет на Java"));
+        assertTrue(systemMessage.getText().contains("Обсуждали дайджест"));
+
+        assertEquals("Первый вопрос", instructions.get(1).getText());
+        assertEquals("Прошлый ответ", instructions.get(2).getText());
+        assertEquals("Новый вопрос", instructions.get(3).getText());
+
+        ToolCallingChatOptions options = assertInstanceOf(ToolCallingChatOptions.class, prompt.getOptions());
+        Set<String> toolNames = options.getToolCallbacks().stream()
+                .map(cb -> cb.getToolDefinition().name())
+                .collect(Collectors.toSet());
+        assertEquals(Set.of(
+                "register_mcp_server",
+                "list_mcp_servers",
+                "save_user_preference",
+                "search_digest_history",
+                "create_schedule",
+                "list_active_schedules",
+                "update_schedule"
+        ), toolNames);
+        assertEquals(1L, options.getToolContext().get(DigestAgentTools.CTX_USER_ID));
+        assertEquals("Europe/Samara", options.getToolContext().get(DigestAgentTools.CTX_TIMEZONE));
+
+        assertEquals(MessageRole.assistant, saved.getRole());
+        assertEquals("Готово", saved.getContent());
+        assertNull(saved.getToolCalls());
+        verify(sessionRepository).save(chatSession);
+        assertTrue(chatSession.getUpdatedAt().isAfter(Instant.parse("2026-11-20T00:00:00Z")));
+    }
+
+    @Test
+    void runChatTurnOmitsOptionalPromptSectionsAndDefaultsBlankTimezoneToMoscow() {
+        AgentHarnessService service = createService(toolCallingManager, 5);
+        User user = User.builder()
+                .id(1L)
+                .username("dev")
+                .timezone("   ")
+                .profileSummary(null)
+                .build();
+        ChatSession chatSession = session(11L, user, "");
+
+        when(sessionRepository.findById(11L)).thenReturn(Optional.of(chatSession));
+        when(messageRepository.findTop20BySessionIdOrderByCreatedAtDesc(11L)).thenReturn(List.of());
+        when(chatModel.call(any(Prompt.class))).thenReturn(textResponse("Ок"));
+        when(messageRepository.save(any(ChatMessage.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.runChatTurn(11L);
+
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).call(promptCaptor.capture());
+
+        SystemMessage systemMessage = assertInstanceOf(SystemMessage.class, promptCaptor.getValue().getInstructions().get(0));
+        assertTrue(systemMessage.getText().contains("Europe/Moscow"));
+        assertFalse(systemMessage.getText().contains("Используй эти факты о пользователе"));
+        assertFalse(systemMessage.getText().contains("Этот диалог начался раньше"));
+    }
+
+    @Test
+    void runChatTurnMutatesDefaultToolCallingChatOptionsWhenPresent() {
+        AgentHarnessService service = createService(toolCallingManager, 5);
+        User user = User.builder().id(1L).username("dev").timezone("Europe/Moscow").build();
+        ChatSession chatSession = session(12L, user, null);
+
+        ToolCallingChatOptions defaultOptions = ToolCallingChatOptions.builder()
+                .model("test-model")
+                .temperature(0.3)
+                .build();
+        when(chatModel.getOptions()).thenReturn(defaultOptions);
+        when(sessionRepository.findById(12L)).thenReturn(Optional.of(chatSession));
+        when(messageRepository.findTop20BySessionIdOrderByCreatedAtDesc(12L)).thenReturn(List.of());
+        when(chatModel.call(any(Prompt.class))).thenReturn(textResponse("Ок"));
+        when(messageRepository.save(any(ChatMessage.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.runChatTurn(12L);
+
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).call(promptCaptor.capture());
+
+        ToolCallingChatOptions options = assertInstanceOf(ToolCallingChatOptions.class, promptCaptor.getValue().getOptions());
+        assertEquals("test-model", options.getModel());
+        assertEquals(0.3, options.getTemperature());
+        assertEquals(7, options.getToolCallbacks().size());
+        assertEquals(1L, options.getToolContext().get(DigestAgentTools.CTX_USER_ID));
+    }
+
+    @Test
+    void runChatTurnSavesPlaceholderWhenModelReturnsEmptyOrBlankResponse() {
+        AgentHarnessService service = createService(toolCallingManager, 5);
+        User user = User.builder().id(1L).username("dev").timezone("Europe/Moscow").build();
+        ChatSession chatSession = session(13L, user, null);
+
+        when(sessionRepository.findById(13L)).thenReturn(Optional.of(chatSession));
+        when(messageRepository.findTop20BySessionIdOrderByCreatedAtDesc(13L)).thenReturn(List.of());
+        when(messageRepository.save(any(ChatMessage.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        when(chatModel.call(any(Prompt.class))).thenReturn(new ChatResponse(List.of()));
+        assertEquals("(пустой ответ модели)", service.runChatTurn(13L).getContent());
+
+        when(chatModel.call(any(Prompt.class))).thenReturn(textResponse(""));
+        assertEquals("(пустой ответ модели)", service.runChatTurn(13L).getContent());
+
+        when(chatModel.call(any(Prompt.class))).thenReturn(textResponse("   "));
+        assertEquals("(пустой ответ модели)", service.runChatTurn(13L).getContent());
+    }
+
+    @Test
+    void runChatTurnExecutesMultiStepToolLoopAndPersistsAllMessages() {
+        AgentHarnessService service = createService(toolCallingManager, 5);
+        User user = User.builder().id(1L).username("dev").timezone("Europe/Moscow").build();
+        ChatSession chatSession = session(14L, user, null);
+        ChatMessage userMsg = ChatMessage.builder().role(MessageRole.user).content("Проверь серверы").build();
+
+        List<AssistantMessage.ToolCall> toolCalls = List.of(
+                new AssistantMessage.ToolCall("call-1", "function", "list_mcp_servers", "{}"),
+                new AssistantMessage.ToolCall("call-2", "function", "list_active_schedules", "{}")
+        );
+        ChatResponse step1Response = toolCallResponse("Проверяю серверы", toolCalls);
+        ToolResponseMessage toolResponseMessage = ToolResponseMessage.builder()
+                .responses(List.of(
+                        new ToolResponseMessage.ToolResponse("call-1", "list_mcp_servers", "res-1"),
+                        new ToolResponseMessage.ToolResponse("call-2", "list_active_schedules", "res-2")
+                ))
+                .build();
+        ChatResponse step2Response = textResponse("Вот результат");
+
+        when(sessionRepository.findById(14L)).thenReturn(Optional.of(chatSession));
+        when(messageRepository.findTop20BySessionIdOrderByCreatedAtDesc(14L)).thenReturn(List.of(userMsg));
+        when(chatModel.call(any(Prompt.class))).thenReturn(step1Response, step2Response);
+        when(toolCallingManager.executeToolCalls(any(Prompt.class), eq(step1Response)))
+                .thenReturn(DefaultToolExecutionResult.builder()
+                        .conversationHistory(List.of(toolResponseMessage))
+                        .returnDirect(false)
+                        .build());
+        when(messageRepository.save(any(ChatMessage.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ChatMessage finalMessage = service.runChatTurn(14L);
+
+        assertEquals("Вот результат", finalMessage.getContent());
+
+        ArgumentCaptor<ChatMessage> savedCaptor = ArgumentCaptor.forClass(ChatMessage.class);
+        verify(messageRepository, times(4)).save(savedCaptor.capture());
+        List<ChatMessage> saved = savedCaptor.getAllValues();
+
+        assertEquals(MessageRole.assistant, saved.get(0).getRole());
+        assertEquals("Проверяю серверы", saved.get(0).getContent());
+        assertEquals(toolCalls, historyMapper.deserializeToolCalls(saved.get(0).getToolCalls()));
+
+        assertEquals(MessageRole.tool, saved.get(1).getRole());
+        assertEquals("call-1", saved.get(1).getToolCallId());
+        assertEquals("res-1", saved.get(1).getContent());
+
+        assertEquals(MessageRole.tool, saved.get(2).getRole());
+        assertEquals("call-2", saved.get(2).getToolCallId());
+        assertEquals("res-2", saved.get(2).getContent());
+
+        assertEquals(MessageRole.assistant, saved.get(3).getRole());
+        assertEquals("Вот результат", saved.get(3).getContent());
+        assertNull(saved.get(3).getToolCalls());
+
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel, times(2)).call(promptCaptor.capture());
+        List<Message> secondPromptMessages = promptCaptor.getAllValues().get(1).getInstructions();
+        assertEquals(4, secondPromptMessages.size());
+        assertInstanceOf(AssistantMessage.class, secondPromptMessages.get(2));
+        assertSame(toolResponseMessage, secondPromptMessages.get(3));
+    }
+
+    @Test
+    void runChatTurnReturnsDirectToolOutputWithoutSecondLlmCall() {
+        AgentHarnessService service = createService(toolCallingManager, 5);
+        User user = User.builder().id(1L).username("dev").timezone("Europe/Moscow").build();
+        ChatSession chatSession = session(15L, user, null);
+
+        ChatResponse callResponse = toolCallResponse("", List.of(
+                new AssistantMessage.ToolCall("call-1", "function", "list_mcp_servers", "{}")
+        ));
+        ToolResponseMessage nonEmptyToolResponse = ToolResponseMessage.builder()
+                .responses(List.of(new ToolResponseMessage.ToolResponse("call-1", "list_mcp_servers", "Прямой результат")))
+                .build();
+        ToolResponseMessage emptyToolResponse = ToolResponseMessage.builder()
+                .responses(List.of())
+                .build();
+
+        when(sessionRepository.findById(15L)).thenReturn(Optional.of(chatSession));
+        when(messageRepository.findTop20BySessionIdOrderByCreatedAtDesc(15L)).thenReturn(List.of());
+        when(messageRepository.save(any(ChatMessage.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(chatModel.call(any(Prompt.class))).thenReturn(callResponse);
+        when(toolCallingManager.executeToolCalls(any(Prompt.class), eq(callResponse)))
+                .thenReturn(DefaultToolExecutionResult.builder()
+                        .conversationHistory(List.of(nonEmptyToolResponse))
+                        .returnDirect(true)
+                        .build())
+                .thenReturn(DefaultToolExecutionResult.builder()
+                        .conversationHistory(List.of(emptyToolResponse))
+                        .returnDirect(true)
+                        .build());
+
+        ChatMessage directMsg = service.runChatTurn(15L);
+        assertEquals("Прямой результат", directMsg.getContent());
+
+        ChatMessage emptyDirectMsg = service.runChatTurn(15L);
+        assertEquals("(выполнено)", emptyDirectMsg.getContent());
+
+        verify(chatModel, times(2)).call(any(Prompt.class));
+    }
+
+    @Test
+    void runChatTurnThrowsWhenToolCallingManagerOmitsToolResponseMessage() {
+        AgentHarnessService service = createService(toolCallingManager, 5);
+        User user = User.builder().id(1L).username("dev").timezone("Europe/Moscow").build();
+        ChatSession chatSession = session(16L, user, null);
+
+        ChatResponse callResponse = toolCallResponse("", List.of(
+                new AssistantMessage.ToolCall("call-1", "function", "list_mcp_servers", "{}")
+        ));
+
+        when(sessionRepository.findById(16L)).thenReturn(Optional.of(chatSession));
+        when(messageRepository.findTop20BySessionIdOrderByCreatedAtDesc(16L)).thenReturn(List.of());
+        when(messageRepository.save(any(ChatMessage.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(chatModel.call(any(Prompt.class))).thenReturn(callResponse);
+        when(toolCallingManager.executeToolCalls(any(Prompt.class), eq(callResponse)))
+                .thenReturn(DefaultToolExecutionResult.builder()
+                        .conversationHistory(List.of(new UserMessage("unexpected")))
+                        .returnDirect(false)
+                        .build());
+
+        IllegalStateException ex = assertThrows(
+                IllegalStateException.class,
+                () -> service.runChatTurn(16L)
+        );
+        assertTrue(ex.getMessage().contains("ToolResponseMessage"));
+    }
+
+    @Test
+    void runChatTurnStopsAtMaxStepsAndReturnsFallbackMessage() {
+        AgentHarnessService service = createService(toolCallingManager, 2);
+        User user = User.builder().id(1L).username("dev").timezone("Europe/Moscow").build();
+        ChatSession chatSession = session(17L, user, null);
+
+        ChatResponse callResponse = toolCallResponse("", List.of(
+                new AssistantMessage.ToolCall("call-1", "function", "list_mcp_servers", "{}")
+        ));
+        ToolResponseMessage toolResponse = ToolResponseMessage.builder()
+                .responses(List.of(new ToolResponseMessage.ToolResponse("call-1", "list_mcp_servers", "ok")))
+                .build();
+
+        when(sessionRepository.findById(17L)).thenReturn(Optional.of(chatSession));
+        when(messageRepository.findTop20BySessionIdOrderByCreatedAtDesc(17L)).thenReturn(List.of());
+        when(messageRepository.save(any(ChatMessage.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(chatModel.call(any(Prompt.class))).thenReturn(callResponse);
+        when(toolCallingManager.executeToolCalls(any(Prompt.class), eq(callResponse)))
+                .thenReturn(DefaultToolExecutionResult.builder()
+                        .conversationHistory(List.of(toolResponse))
+                        .returnDirect(false)
+                        .build());
+
+        ChatMessage fallback = service.runChatTurn(17L);
+
+        assertEquals("Достигнут лимит шагов агента (2). Пожалуйста, уточните запрос.", fallback.getContent());
+        verify(chatModel, times(2)).call(any(Prompt.class));
+        verify(toolCallingManager, times(2)).executeToolCalls(any(Prompt.class), eq(callResponse));
+    }
+
+    @Test
+    void constructorClampsNonPositiveMaxStepsToOne() {
+        AgentHarnessService service = createService(toolCallingManager, 0);
+        User user = User.builder().id(1L).username("dev").timezone("Europe/Moscow").build();
+        ChatSession chatSession = session(18L, user, null);
+
+        ChatResponse callResponse = toolCallResponse("", List.of(
+                new AssistantMessage.ToolCall("call-1", "function", "list_mcp_servers", "{}")
+        ));
+        ToolResponseMessage toolResponse = ToolResponseMessage.builder()
+                .responses(List.of(new ToolResponseMessage.ToolResponse("call-1", "list_mcp_servers", "ok")))
+                .build();
+
+        when(sessionRepository.findById(18L)).thenReturn(Optional.of(chatSession));
+        when(messageRepository.findTop20BySessionIdOrderByCreatedAtDesc(18L)).thenReturn(List.of());
+        when(messageRepository.save(any(ChatMessage.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(chatModel.call(any(Prompt.class))).thenReturn(callResponse);
+        when(toolCallingManager.executeToolCalls(any(Prompt.class), eq(callResponse)))
+                .thenReturn(DefaultToolExecutionResult.builder()
+                        .conversationHistory(List.of(toolResponse))
+                        .returnDirect(false)
+                        .build());
+
+        ChatMessage fallback = service.runChatTurn(18L);
+
+        assertEquals("Достигнут лимит шагов агента (1). Пожалуйста, уточните запрос.", fallback.getContent());
+        verify(chatModel, times(1)).call(any(Prompt.class));
+    }
+
+    @Test
+    void runChatTurnExecutesRealToolThroughDefaultToolCallingManager() {
+        ToolCallingManager realToolCallingManager = ToolCallingManager.builder().build();
+        AgentHarnessService service = createService(realToolCallingManager, 3);
+        User user = User.builder().id(1L).username("dev").timezone("Europe/Moscow").build();
+        ChatSession chatSession = session(19L, user, null);
+        McpServer server = McpServer.builder()
+                .id(5L)
+                .user(user)
+                .name("YouTrack")
+                .url("https://yt.local/mcp")
+                .status(McpStatus.ACTIVE)
+                .build();
+
+        when(sessionRepository.findById(19L)).thenReturn(Optional.of(chatSession));
+        when(messageRepository.findTop20BySessionIdOrderByCreatedAtDesc(19L)).thenReturn(List.of());
+        when(mcpServerRepository.findByUserIdOrderByCreatedAtAsc(1L)).thenReturn(List.of(server));
+        when(messageRepository.save(any(ChatMessage.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ChatResponse callResponse = toolCallResponse("", List.of(
+                new AssistantMessage.ToolCall("call-1", "function", "list_mcp_servers", "{}")
+        ));
+        when(chatModel.call(any(Prompt.class))).thenReturn(callResponse, textResponse("Готово"));
+
+        ChatMessage result = service.runChatTurn(19L);
+
+        assertEquals("Готово", result.getContent());
+        verify(mcpServerRepository).findByUserIdOrderByCreatedAtAsc(1L);
+
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel, times(2)).call(promptCaptor.capture());
+        List<Message> secondPromptMessages = promptCaptor.getAllValues().get(1).getInstructions();
+        ToolResponseMessage toolResponseMessage = assertInstanceOf(
+                ToolResponseMessage.class,
+                secondPromptMessages.get(secondPromptMessages.size() - 1)
+        );
+        String toolOutput = toolResponseMessage.getResponses().get(0).responseData();
+        assertTrue(toolOutput.contains("YouTrack"));
+        assertTrue(toolOutput.contains("ACTIVE"));
+    }
+
+    @Test
+    void generateDigestWithPromptTemplateReturnsModelText() {
+        when(chatModel.call(any(Prompt.class))).thenReturn(textResponse("Готовый дайджест"));
+
+        String digest = service().generateDigest("Собери сводку");
+
+        assertEquals("Готовый дайджест", digest);
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).call(promptCaptor.capture());
+        assertTrue(promptCaptor.getValue().getContents().contains("Собери сводку"));
+    }
+
+    @Test
+    void generateDigestWithSourceDataBuildsSystemAndUserMessages() {
+        when(chatModel.call(any(Prompt.class))).thenReturn(textResponse("Сводка по источникам"));
+
+        String digest = service().generateDigest("Промпт", "Событие 1");
+
+        assertEquals("Сводка по источникам", digest);
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).call(promptCaptor.capture());
+        List<Message> instructions = promptCaptor.getValue().getInstructions();
+        assertEquals(2, instructions.size());
+        SystemMessage systemMessage = assertInstanceOf(SystemMessage.class, instructions.get(0));
+        assertTrue(systemMessage.getText().contains("Составь дайджест на русском"));
+        UserMessage userMessage = assertInstanceOf(UserMessage.class, instructions.get(1));
+        assertTrue(userMessage.getText().contains("Промпт"));
+        assertTrue(userMessage.getText().contains("Данные MCP-источников:\nСобытие 1"));
+    }
+
+    @Test
+    void generateDigestThrowsWhenModelReturnsEmptyOrBlank() {
+        AgentHarnessService service = service();
+
+        when(chatModel.call(any(Prompt.class))).thenReturn(new ChatResponse(List.of()));
+        IllegalStateException emptyEx = assertThrows(IllegalStateException.class,
+                () -> service.generateDigest("Собери сводку"));
+        assertTrue(emptyEx.getMessage().contains("empty digest"));
+
+        when(chatModel.call(any(Prompt.class))).thenReturn(textResponse(""));
+        assertThrows(IllegalStateException.class, () -> service.generateDigest("Собери сводку"));
+
+        when(chatModel.call(any(Prompt.class))).thenReturn(textResponse("   "));
+        assertThrows(IllegalStateException.class, () -> service.generateDigest("Собери сводку", "Данные"));
+    }
+
+    private AgentHarnessService service() {
+        return createService(toolCallingManager, 5);
+    }
+}

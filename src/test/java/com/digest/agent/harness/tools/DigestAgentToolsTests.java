@@ -1,39 +1,181 @@
 package com.digest.agent.harness.tools;
 
-import com.digest.agent.domain.exception.DigestGenerationException;
+import com.digest.agent.domain.entity.McpServer;
+import com.digest.agent.domain.entity.User;
+import com.digest.agent.domain.enums.McpStatus;
 import com.digest.agent.domain.exception.EmbeddingOperationException;
 import com.digest.agent.domain.repository.McpServerRepository;
 import com.digest.agent.domain.repository.UserRepository;
 import com.digest.agent.embedding.DigestHistoryService;
-import com.digest.agent.service.DigestGenerationService;
+import com.digest.agent.mcp.McpRegistrationService;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.model.ToolContext;
+import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.method.MethodToolCallbackProvider;
 import org.springframework.transaction.support.TransactionOperations;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class DigestAgentToolsTests {
 
+    private final McpServerRepository mcpServerRepository = mock(McpServerRepository.class);
+    private final UserRepository userRepository = mock(UserRepository.class);
+    private final McpRegistrationService mcpRegistrationService = mock(McpRegistrationService.class);
     private final DigestHistoryService historyService = mock(DigestHistoryService.class);
-    private final DigestGenerationService generationService = mock(DigestGenerationService.class);
-    private final DigestAgentTools tools = new DigestAgentTools(mock(McpServerRepository.class),
-            mock(UserRepository.class), mock(TransactionOperations.class), historyService, generationService);
-    private final ToolContext context = new ToolContext(Map.of("userId", 21L, "timezone", "Europe/Samara"));
+    private final DigestAgentTools tools = new DigestAgentTools(
+            mcpServerRepository,
+            userRepository,
+            TransactionOperations.withoutTransaction(),
+            mcpRegistrationService,
+            historyService
+    );
+
+    private final ToolContext historyContext = new ToolContext(Map.of("userId", 21L, "timezone", "Europe/Samara"));
+
+    private ToolContext context(Object userId) {
+        return new ToolContext(Map.of(DigestAgentTools.CTX_USER_ID, userId));
+    }
 
     @Test
-    void registersSearchAndGenerationTools() {
-        var callbacks = MethodToolCallbackProvider.builder().toolObjects(tools).build().getToolCallbacks();
-        assertTrue(java.util.Arrays.stream(callbacks).anyMatch(callback ->
-                callback.getToolDefinition().name().equals("search_digest_history")));
-        assertTrue(java.util.Arrays.stream(callbacks).anyMatch(callback ->
-                callback.getToolDefinition().name().equals("generate_digest")));
+    void springAiRegistersAllDigestAgentTools() {
+        ToolCallback[] callbacks = MethodToolCallbackProvider.builder()
+                .toolObjects(tools)
+                .build()
+                .getToolCallbacks();
+
+        Set<String> names = Arrays.stream(callbacks)
+                .map(cb -> cb.getToolDefinition().name())
+                .collect(Collectors.toSet());
+
+        assertEquals(Set.of("register_mcp_server", "list_mcp_servers", "save_user_preference", "search_digest_history"), names);
+    }
+
+    @Test
+    void registerMcpServerDelegatesToServiceAndFormatsResponse() {
+        McpServer server = McpServer.builder()
+                .id(15L)
+                .name("YouTrack")
+                .url("https://yt.local/mcp")
+                .status(McpStatus.ACTIVE)
+                .build();
+        when(mcpRegistrationService.register(1L, "YouTrack", "https://yt.local/mcp")).thenReturn(server);
+
+        String result = tools.registerMcpServer("YouTrack", "https://yt.local/mcp", context(1L));
+
+        assertEquals("Источник YouTrack [id=15], статус: ACTIVE.", result);
+        verify(mcpRegistrationService).register(1L, "YouTrack", "https://yt.local/mcp");
+    }
+
+    @Test
+    void listMcpServersReturnsEmptyMessageWhenUserHasNoServers() {
+        when(mcpServerRepository.findByUserIdOrderByCreatedAtAsc(1L)).thenReturn(List.of());
+
+        String result = tools.listMcpServers(context(1L));
+
+        assertEquals("Подключённых MCP-серверов пока нет.", result);
+        verify(mcpServerRepository).findByUserIdOrderByCreatedAtAsc(1L);
+    }
+
+    @Test
+    void listMcpServersFormatsServersInOrderWithStatuses() {
+        McpServer first = McpServer.builder()
+                .id(10L)
+                .name("YouTrack")
+                .url("https://yt.local/mcp")
+                .status(McpStatus.ACTIVE)
+                .build();
+        McpServer second = McpServer.builder()
+                .id(12L)
+                .name("GitLab")
+                .url("https://gitlab.local/mcp")
+                .status(McpStatus.ERROR)
+                .build();
+        when(mcpServerRepository.findByUserIdOrderByCreatedAtAsc(7L)).thenReturn(List.of(first, second));
+
+        String result = tools.listMcpServers(context(7));
+
+        assertTrue(result.startsWith("Подключённые MCP-серверы:\n"));
+        assertTrue(result.contains("- [id=10] YouTrack (https://yt.local/mcp) — статус: ACTIVE"));
+        assertTrue(result.contains("- [id=12] GitLab (https://gitlab.local/mcp) — статус: ERROR"));
+        assertTrue(result.indexOf("id=10") < result.indexOf("id=12"));
+    }
+
+    @Test
+    void saveUserPreferenceSetsInitialProfileWhenNullOrEmpty() {
+        User userWithNull = User.builder().id(1L).username("u1").profileSummary(null).build();
+        when(userRepository.findById(1L)).thenReturn(Optional.of(userWithNull));
+
+        String result1 = tools.saveUserPreference("Пишет на Java", context(1L));
+
+        assertEquals("Добавленный в память факт: Пишет на Java", result1);
+        assertEquals("Пишет на Java", userWithNull.getProfileSummary());
+        verify(userRepository).save(userWithNull);
+
+        User userWithEmpty = User.builder().id(2L).username("u2").profileSummary("").build();
+        when(userRepository.findById(2L)).thenReturn(Optional.of(userWithEmpty));
+
+        String result2 = tools.saveUserPreference("Любит краткие ответы", context(2L));
+
+        assertEquals("Добавленный в память факт: Любит краткие ответы", result2);
+        assertEquals("Любит краткие ответы", userWithEmpty.getProfileSummary());
+        verify(userRepository).save(userWithEmpty);
+    }
+
+    @Test
+    void saveUserPreferenceAppendsFactToExistingProfile() {
+        User user = User.builder()
+                .id(1L)
+                .username("dev")
+                .profileSummary("Пишет на Java")
+                .build();
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+
+        String result = tools.saveUserPreference("Любит краткие ответы", context(1L));
+
+        assertEquals("Добавленный в память факт: Любит краткие ответы", result);
+        assertEquals("Пишет на Java\n- Любит краткие ответы", user.getProfileSummary());
+        verify(userRepository).save(user);
+    }
+
+    @Test
+    void saveUserPreferenceThrowsWhenUserNotFound() {
+        when(userRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThrows(NoSuchElementException.class,
+                () -> tools.saveUserPreference("Факт", context(99L)));
+
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void missingOrInvalidUserIdInToolContextThrowsIllegalStateException() {
+        ToolContext emptyContext = new ToolContext(Map.of());
+        ToolContext invalidTypeContext = context("not-a-number");
+
+        assertThrows(IllegalStateException.class, () -> tools.registerMcpServer("YouTrack", "https://yt.local/mcp", null));
+        assertThrows(IllegalStateException.class, () -> tools.registerMcpServer("YouTrack", "https://yt.local/mcp", emptyContext));
+        assertThrows(IllegalStateException.class, () -> tools.registerMcpServer("YouTrack", "https://yt.local/mcp", invalidTypeContext));
+
+        assertThrows(IllegalStateException.class, () -> tools.listMcpServers(null));
+        assertThrows(IllegalStateException.class, () -> tools.listMcpServers(emptyContext));
+        assertThrows(IllegalStateException.class, () -> tools.listMcpServers(invalidTypeContext));
+
+        assertThrows(IllegalStateException.class, () -> tools.saveUserPreference("Факт", null));
+        assertThrows(IllegalStateException.class, () -> tools.saveUserPreference("Факт", emptyContext));
+        assertThrows(IllegalStateException.class, () -> tools.saveUserPreference("Факт", invalidTypeContext));
+
+        verifyNoInteractions(mcpServerRepository, userRepository, mcpRegistrationService);
     }
 
     @Test
@@ -43,7 +185,7 @@ class DigestAgentToolsTests {
         var until = from.plusDays(1);
         var result = new DigestHistoryService.Result("ok", from, until, List.of(), null);
         when(historyService.search(21L, ZoneId.of("Europe/Samara"), "релиз", from, until)).thenReturn(result);
-        assertSame(result, tools.searchDigestHistory("релиз", "2026-11-24", "2026-11-25", context));
+        assertSame(result, tools.searchDigestHistory("релиз", "2026-11-24", "2026-11-25", historyContext));
     }
 
     @Test
@@ -56,13 +198,13 @@ class DigestAgentToolsTests {
 
     @Test
     void validatesQueryAndDates() {
-        assertEquals("query", error(tools.searchDigestHistory("", null, null, context)).details().getFirst().field());
+        assertEquals("query", error(tools.searchDigestHistory("", null, null, historyContext)).details().getFirst().field());
         when(historyService.isValidQuery("релиз")).thenReturn(true);
-        assertEquals("from", error(tools.searchDigestHistory("релиз", "2026-11-31", null, context))
+        assertEquals("from", error(tools.searchDigestHistory("релиз", "2026-11-31", null, historyContext))
                 .details().getFirst().field());
-        assertEquals("until", error(tools.searchDigestHistory("релиз", null, "25.11.2026", context))
+        assertEquals("until", error(tools.searchDigestHistory("релиз", null, "25.11.2026", historyContext))
                 .details().getFirst().field());
-        assertEquals("until", error(tools.searchDigestHistory("релиз", "2026-11-24", "2026-11-24", context))
+        assertEquals("until", error(tools.searchDigestHistory("релиз", "2026-11-24", "2026-11-24", historyContext))
                 .details().getFirst().field());
     }
 
@@ -73,19 +215,12 @@ class DigestAgentToolsTests {
             doThrow(new EmbeddingOperationException(code, code.name(), true, false,
                     new RuntimeException("private provider details")))
                     .when(historyService).search(21L, ZoneId.of("Europe/Samara"), "релиз", null, null);
-            var error = error(tools.searchDigestHistory("релиз", null, null, context));
+            var error = error(tools.searchDigestHistory("релиз", null, null, historyContext));
             assertEquals(code.name(), error.code());
             assertEquals("error", error.status());
             assertTrue(error.retryable());
             assertFalse(error.message().contains("provider"));
         }
-    }
-
-    @Test
-    void reportsGenerationFailureWithoutLeakingSourceDetails() {
-        when(generationService.generate(21L, "сводка", null))
-                .thenThrow(new DigestGenerationException("Источник недоступен", new RuntimeException("private URL")));
-        assertEquals("Источник недоступен", tools.generateDigest("сводка", null, context));
     }
 
     private DigestAgentTools.SearchError error(Object response) {

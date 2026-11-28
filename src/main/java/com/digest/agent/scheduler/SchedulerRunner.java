@@ -27,7 +27,6 @@ public class SchedulerRunner {
         if (!checker.isEligible(schedule, now)) {
             return;
         }
-        Instant storedNextRunAt = schedule.getNextRunAt();
         updater.initializeNextRun(schedule);
         if (!checker.isDue(schedule, now)) {
             return;
@@ -39,7 +38,7 @@ public class SchedulerRunner {
             try {
                 task.execute(schedule);
             } catch (RuntimeException exception) {
-                throw new ScheduleExecutionException(scheduleId, storedNextRunAt, exception);
+                throw new ScheduleExecutionException(scheduleId, exception);
             }
         }
         updater.completeRun(schedule, now, Instant.now());

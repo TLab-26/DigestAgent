@@ -1,17 +1,12 @@
 package com.digest.agent.embedding;
 
-import com.digest.agent.domain.entity.Digest;
-import com.digest.agent.domain.entity.McpServer;
 import com.digest.agent.domain.entity.Schedule;
 import com.digest.agent.domain.repository.DigestChunkRepository;
 import com.digest.agent.domain.repository.DigestRepository;
-import com.digest.agent.domain.repository.McpServerRepository;
 import com.digest.agent.domain.repository.ScheduleRepository;
-import com.digest.agent.scheduler.SchedulerRunner;
 import com.digest.agent.service.ChatService;
+import com.digest.agent.service.DigestService;
 import com.digest.agent.service.UserService;
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
@@ -39,9 +34,6 @@ import org.testcontainers.utility.DockerImageName;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.io.IOException;
-import java.net.InetSocketAddress;
-import java.nio.charset.StandardCharsets;
 import java.sql.Types;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -49,8 +41,6 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -99,11 +89,9 @@ class DigestHistoryRestartIntegrationTests {
     @Autowired
     private UserService userService;
     @Autowired
-    private McpServerRepository mcpServerRepository;
-    @Autowired
     private ScheduleRepository scheduleRepository;
     @Autowired
-    private SchedulerRunner schedulerRunner;
+    private DigestService digestService;
     @Autowired
     private ChatService chatService;
     @Autowired
@@ -131,86 +119,36 @@ class DigestHistoryRestartIntegrationTests {
     @Test
     @Order(1)
     @DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
-    void createsAndIndexesPlannedAndOneOffDigests() throws Exception {
-        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/mcp", this::answerMcp);
-        server.start();
-        try {
-            var submitted = new ArrayList<Long>();
-            when(worker.submit(anyLong(), anyLong())).thenAnswer(call -> {
-                submitted.add(call.getArgument(0));
-                return true;
-            });
-            when(client.embed(anyList())).thenAnswer(call -> vectors(call.getArgument(0)));
+    void savesAndIndexesDigestsBeforeRestart() {
+        var submitted = new ArrayList<Long>();
+        when(worker.submit(anyLong(), anyLong())).thenAnswer(call -> {
+            submitted.add(call.getArgument(0));
+            return true;
+        });
+        when(client.embed(anyList())).thenAnswer(call -> vectors(call.getArgument(0)));
 
-            var owner = userService.getDefaultUser();
-            ownerId = owner.getId();
-            var source = mcpServerRepository.save(McpServer.builder().user(owner).name(SCHEDULE_TITLE)
-                    .apiKey("mock-source-key")
-                    .url("http://127.0.0.1:" + server.getAddress().getPort() + "/mcp").build());
-            var schedule = scheduleRepository.save(Schedule.builder().user(owner).title(SCHEDULE_TITLE)
-                    .cronExpression("0 0 9 * * *").promptTemplate("На какую дату перенесли релиз Aurora?")
-                    .mcpServers(Set.of(source)).nextRunAt(Instant.now().minusSeconds(60)).build());
+        var owner = userService.getDefaultUser();
+        ownerId = owner.getId();
+        var schedule = scheduleRepository.save(Schedule.builder().user(owner).title(SCHEDULE_TITLE)
+                .cronExpression("0 0 9 * * *").promptTemplate("На какую дату перенесли релиз Aurora?").build());
 
-            when(chatModel.call(any(Prompt.class))).thenAnswer(call -> {
-                Prompt prompt = call.getArgument(0);
-                var toolResponse = prompt.getInstructions().stream()
-                        .filter(ToolResponseMessage.class::isInstance)
-                        .map(ToolResponseMessage.class::cast)
-                        .reduce((first, last) -> last);
-                String question = prompt.getInstructions().stream()
-                        .filter(UserMessage.class::isInstance)
-                        .map(message -> message.getText())
-                        .reduce((first, last) -> last).orElseThrow();
-                if (toolResponse.isPresent()) {
-                    var reply = toolResponse.get().getResponses().getFirst();
-                    return "generate_digest".equals(reply.name())
-                            ? answer(reply.responseData())
-                            : answer(question.contains("дату") ? RELEASE_FACT : REASON_FACT);
-                }
-                return question.startsWith("Подготовь")
-                        ? toolCall("generate_digest", "{\"request\":\"Почему перенесли релиз Aurora?\"}")
-                        : toolCall("mcp_" + source.getId() + "_0", "{}");
-            });
-
-            schedulerRunner.run(schedule.getId());
-            var oneOffSession = chatService.createSession("Генерация");
-            var oneOffReply = chatService.sendMessage(oneOffSession.getId(), "Подготовь разовую сводку");
-            assertTrue(oneOffReply.getContent().contains("сбой сборки в CI"));
-            assertEquals(2, submitted.size());
-            for (Long digestId : submitted) {
-                digestIndexService.index(digestId, ownerId);
-            }
-
-            var digests = digestRepository.findAll().stream()
-                    .filter(digest -> digest.getUser().getId().equals(ownerId)).toList();
-            assertEquals(2, digests.size());
-            var planned = digests.stream().filter(digest -> digest.getSchedule() != null)
-                    .findFirst().orElseThrow();
-            var oneOff = digests.stream().filter(digest -> digest.getSchedule() == null)
-                    .findFirst().orElseThrow();
-            plannedId = planned.getId();
-            oneOffId = oneOff.getId();
-            plannedContent = planned.getContent();
-            oneOffContent = oneOff.getContent();
-            assertEquals(RELEASE_FACT, plannedContent);
-            assertEquals(REASON_FACT, oneOffContent);
-            assertNotNull(planned.getIndexedContentHash());
-            assertNotNull(oneOff.getIndexedContentHash());
-            assertEquals(List.of(0), chunkRepository.findChunkIndices(plannedId, ownerId));
-            assertEquals(List.of(0), chunkRepository.findChunkIndices(oneOffId, ownerId));
-
-            jdbcClient.sql("UPDATE digests SET created_at = :createdAt WHERE id = :id")
-                    .param("createdAt", plannedCreatedAt.atOffset(ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE)
-                    .param("id", plannedId).update();
-            jdbcClient.sql("UPDATE digests SET created_at = :createdAt WHERE id = :id")
-                    .param("createdAt", oneOffCreatedAt.atOffset(ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE)
-                    .param("id", oneOffId).update();
-            jdbcClient.sql("UPDATE digests SET title = :title WHERE id = :id")
-                    .param("title", PLANNED_TITLE).param("id", plannedId).update();
-        } finally {
-            server.stop(0);
+        plannedId = digestService.save(owner, schedule, PLANNED_TITLE, RELEASE_FACT).getId();
+        oneOffId = digestService.save(owner, null, "Причина переноса", REASON_FACT).getId();
+        plannedContent = RELEASE_FACT;
+        oneOffContent = REASON_FACT;
+        assertEquals(List.of(plannedId, oneOffId), submitted);
+        for (Long digestId : submitted) {
+            digestIndexService.index(digestId, ownerId);
+            assertNotNull(digestRepository.findById(digestId).orElseThrow().getIndexedContentHash());
+            assertEquals(List.of(0), chunkRepository.findChunkIndices(digestId, ownerId));
         }
+
+        jdbcClient.sql("UPDATE digests SET created_at = :createdAt WHERE id = :id")
+                .param("createdAt", plannedCreatedAt.atOffset(ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE)
+                .param("id", plannedId).update();
+        jdbcClient.sql("UPDATE digests SET created_at = :createdAt WHERE id = :id")
+                .param("createdAt", oneOffCreatedAt.atOffset(ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE)
+                .param("id", oneOffId).update();
     }
 
     @Test
@@ -284,39 +222,6 @@ class DigestHistoryRestartIntegrationTests {
                     .append(match.path("digestPath").asString()).append(")\n");
         }
         return answer(answer.toString());
-    }
-
-    private void answerMcp(HttpExchange request) throws IOException {
-        try (request) {
-            assertEquals("Bearer mock-source-key", request.getRequestHeaders().getFirst("Authorization"));
-            JsonNode message = mapper.readTree(request.getRequestBody());
-            if (!message.has("id")) {
-                request.sendResponseHeaders(202, -1);
-                return;
-            }
-            Object result = switch (message.path("method").asString()) {
-                case "initialize" -> Map.of(
-                        "protocolVersion", message.path("params").path("protocolVersion").asString(),
-                        "capabilities", Map.of("tools", Map.of()),
-                        "serverInfo", Map.of("name", "mock-aurora", "version", "1.0"));
-                case "tools/list" -> Map.of("tools", List.of(
-                        Map.of("name", "get_updates", "description", "Обновления релиза",
-                                "inputSchema", Map.of("type", "object")),
-                        Map.of("name", "delete_release", "description", "Удалить релиз",
-                                "inputSchema", Map.of("type", "object"))));
-                case "tools/call" -> {
-                    assertEquals("get_updates", message.path("params").path("name").asString());
-                    yield Map.of("content", List.of(Map.of("type", "text",
-                            "text", "Релиз перенесли на 25 ноября из-за сбоя сборки в CI.")));
-                }
-                default -> throw new IllegalArgumentException("Unexpected MCP request");
-            };
-            byte[] body = mapper.writeValueAsString(Map.of("jsonrpc", "2.0", "id", message.get("id"),
-                    "result", result)).getBytes(StandardCharsets.UTF_8);
-            request.getResponseHeaders().set("Content-Type", "application/json");
-            request.sendResponseHeaders(200, body.length);
-            request.getResponseBody().write(body);
-        }
     }
 
     private ChatResponse toolCall(String name, String arguments) {

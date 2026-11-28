@@ -2,13 +2,11 @@ package com.digest.agent.harness.tools;
 
 import com.digest.agent.domain.entity.McpServer;
 import com.digest.agent.domain.entity.User;
-import com.digest.agent.domain.exception.DigestGenerationException;
 import com.digest.agent.domain.exception.EmbeddingOperationException;
 import com.digest.agent.domain.repository.McpServerRepository;
 import com.digest.agent.domain.repository.UserRepository;
 import com.digest.agent.embedding.DigestHistoryService;
-import com.digest.agent.service.DigestGenerationService;
-import com.digest.agent.service.DigestService;
+import com.digest.agent.mcp.McpRegistrationService;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.model.ToolContext;
@@ -17,10 +15,10 @@ import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionOperations;
 
-import java.util.List;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 
 /**
  * Внутренние инструменты Agent Harness, доступные модели через Spring AI {@code @Tool}.
@@ -35,24 +33,17 @@ public class DigestAgentTools {
     private final McpServerRepository mcpServerRepository;
     private final UserRepository userRepository;
     private final TransactionOperations transactionOperations;
+    private final McpRegistrationService mcpRegistrationService;
     private final DigestHistoryService digestHistoryService;
-    private final DigestGenerationService digestGenerationService;
 
-    @Tool(name = "generate_digest", description = """
-            Подготавливает и сохраняет разовую сводку из подключённых MCP-источников по запросу пользователя.
-            Вызывай для новой сводки без расписания. Для вопросов по сохранённым сводкам используй search_digest_history.
-            """)
-    public String generateDigest(
-            @ToolParam(description = "Что должно попасть в сводку") String request,
-            @ToolParam(required = false, description = "ID выбранных MCP-источников") List<Long> mcpServerIds,
+    @Tool(name = "register_mcp_server",
+            description = "Подключает MCP-источник по явно указанному пользователем URL. Вызывай только по просьбе подключить этот источник.")
+    public String registerMcpServer(
+            @ToolParam(description = "Краткое название источника") String name,
+            @ToolParam(description = "Полный HTTP(S) URL MCP-эндпоинта, указанный пользователем") String url,
             ToolContext toolContext) {
-        try {
-            var digest = digestGenerationService.generate(requireUserId(toolContext), request, mcpServerIds);
-            return digest.getContent() + "\n\n[" + digest.getTitle() + "]("
-                    + DigestService.DIGEST_PATH + "/" + digest.getId() + ")";
-        } catch (DigestGenerationException exception) {
-            return exception.getMessage();
-        }
+        var server = mcpRegistrationService.register(requireUserId(toolContext), name, url);
+        return "Источник %s [id=%d], статус: %s.".formatted(server.getName(), server.getId(), server.getStatus());
     }
 
     @Tool(name = "search_digest_history", description = """

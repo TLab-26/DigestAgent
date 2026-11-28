@@ -12,13 +12,11 @@ import com.digest.agent.domain.repository.DigestRepository;
 import com.digest.agent.domain.repository.McpServerRepository;
 import com.digest.agent.domain.repository.ScheduleRepository;
 import com.digest.agent.domain.repository.UserRepository;
+import com.digest.agent.mcp.MockMcpServer;
 import com.digest.agent.scheduler.SchedulerRunner;
-import com.digest.agent.scheduler.SchedulerWorker;
-import org.springframework.data.domain.Pageable;
 import com.digest.agent.service.ChatService;
 import com.digest.agent.service.DigestService;
 import com.digest.agent.service.UserService;
-import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.messages.UserMessage;
@@ -46,7 +44,6 @@ import org.testcontainers.utility.DockerImageName;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -135,32 +132,6 @@ class DigestHistoryIntegrationTests {
     private DigestIndexWorker worker;
     @MockitoBean
     private ChatModel chatModel;
-
-    @Test
-    void failedGenerationIsDeferredUntilRetryTime() {
-        var scheduler = new SchedulerWorker(schedulerRunner, Runnable::run, scheduleRepository);
-        for (Instant initialDue : new Instant[] {Instant.EPOCH, null}) {
-            var schedule = scheduleRepository.save(Schedule.builder().user(user()).title("Retry")
-                    .cronExpression("0 0 9 * * *").promptTemplate("Retry")
-                    .createdAt(Instant.EPOCH).nextRunAt(initialDue).build());
-            Long id = schedule.getId();
-            scheduler.submit(id); // No MCP sources: generation fails inside the transaction.
-            var failed = scheduleRepository.findById(id).orElseThrow();
-            assertNull(failed.getLastRunAt());
-            assertEquals(initialDue, failed.getNextRunAt());
-            Instant retryAt = failed.getLockedUntil();
-            assertTrue(retryAt.isAfter(Instant.now()));
-            assertFalse(scheduleRepository.findDueIds(retryAt.minusMillis(1), 0, Pageable.unpaged()).contains(id));
-            assertTrue(scheduleRepository.findDueIds(retryAt, 0, Pageable.unpaged()).contains(id));
-
-            var nextOccurrence = retryAt.plusSeconds(3600);
-            failed.setNextRunAt(nextOccurrence);
-            failed.setLockedUntil(null);
-            scheduleRepository.saveAndFlush(failed);
-            scheduleRepository.deferFailedRun(id, initialDue, retryAt, nextOccurrence);
-            assertNull(scheduleRepository.findById(id).orElseThrow().getLockedUntil());
-        }
-    }
 
     @Test
     void enqueuesOnlyAfterCommitAndNeverAfterRollback() {
@@ -420,13 +391,9 @@ class DigestHistoryIntegrationTests {
     }
 
     @Test
-    void runsScheduledAndOneOffDigestsAndAnswersWithWorkingLinksThroughHarness() throws Exception {
+    void indexesScheduledDigestFromMcpAndAnswersWithWorkingLinksThroughHarness() throws Exception {
         User user = userService.getDefaultUser();
-        AtomicInteger sourceCalls = new AtomicInteger();
-        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/mcp", exchange -> answerMcp(exchange, sourceCalls));
-        server.start();
-        try {
+        try (var server = new MockMcpServer(0)) {
             var indexing = new CountDownLatch(2);
             var realWorker = new DigestIndexWorker(digestIndexService, digestRepository, client,
                     task -> executor.execute(() -> {
@@ -440,8 +407,7 @@ class DigestHistoryIntegrationTests {
                     realWorker.submit(call.getArgument(0), call.getArgument(1)));
             when(client.embed(anyList())).thenAnswer(call -> vectors(call.getArgument(0)));
             McpServer source = mcpServerRepository.save(McpServer.builder().user(user).name("Релизы Aurora")
-                    .apiKey("mock-source-key")
-                    .url("http://127.0.0.1:" + server.getAddress().getPort() + "/mcp").build());
+                    .url(server.endpoint().toString()).build());
             Schedule schedule = scheduleRepository.save(Schedule.builder().user(user).title("Релизы Aurora")
                     .cronExpression("0 0 9 * * *").promptTemplate("На какую дату перенесли релиз Aurora?")
                     .mcpServers(Set.of(source)).nextRunAt(Instant.now().minusSeconds(60)).build());
@@ -455,27 +421,18 @@ class DigestHistoryIntegrationTests {
                         .map(message -> message.getText()).reduce((first, last) -> last).orElseThrow();
                 if (toolResponse.isPresent()) {
                     var reply = toolResponse.get().getResponses().getFirst();
-                    return switch (reply.name()) {
-                        case "generate_digest" -> answer(reply.responseData());
-                        case "search_digest_history" -> historyAnswer(reply.responseData());
-                        default -> answer(question.contains("дату")
-                                ? "Релиз Aurora перенесли на 25 ноября."
-                                : "Причина переноса релиза Aurora: сбой сборки в CI.");
-                    };
-                }
-                if (question.startsWith("Подготовь")) {
-                    return toolCall("generate_digest", "{\"request\":\"Почему перенесли релиз Aurora?\"}");
+                    assertEquals("search_digest_history", reply.name());
+                    return historyAnswer(reply.responseData());
                 }
                 if (question.startsWith("Какова")) {
                     return toolCall("search_digest_history", "{\"query\":\"Перенос релиза Aurora\"}");
                 }
-                return toolCall("mcp_" + source.getId() + "_0", "{}");
+                assertTrue(question.contains("DEMO-1: текущий статус Open"));
+                return answer("Релиз Aurora перенесли на 25 ноября.");
             });
             schedulerRunner.run(schedule.getId());
-            var firstSession = chatService.createSession("Генерация");
-            assertTrue(chatService.sendMessage(firstSession.getId(), "Подготовь разовую сводку")
-                    .getContent().contains("сбой сборки в CI"));
-            assertEquals(2, sourceCalls.get());
+            digestService.save(user, null, "Причина переноса",
+                    "Причина переноса релиза Aurora: сбой сборки в CI.");
             assertTrue(indexing.await(10, TimeUnit.SECONDS));
             doReturn(true).when(worker).submit(anyLong(), anyLong());
 
@@ -508,8 +465,6 @@ class DigestHistoryIntegrationTests {
             var htmlDigest = digestService.save(user, null, "<title>", "<script>alert(1)</script>");
             mvc.perform(get("/digests/{digestId}", htmlDigest.getId())).andExpect(status().isOk())
                     .andExpect(content().string(org.hamcrest.Matchers.containsString("&lt;script&gt;")));
-        } finally {
-            server.stop(0);
         }
     }
 
@@ -526,40 +481,6 @@ class DigestHistoryIntegrationTests {
                     .append(match.path("digestPath").asString()).append(")\n");
         }
         return answer(answer.toString());
-    }
-
-    private void answerMcp(HttpExchange request, AtomicInteger sourceCalls) throws IOException {
-        try (request) {
-            assertEquals("Bearer mock-source-key", request.getRequestHeaders().getFirst("Authorization"));
-            JsonNode message = mapper.readTree(request.getRequestBody());
-            if (!message.has("id")) {
-                request.sendResponseHeaders(202, -1);
-                return;
-            }
-            Object result = switch (message.path("method").asString()) {
-                case "initialize" -> Map.of(
-                        "protocolVersion", message.path("params").path("protocolVersion").asString(),
-                        "capabilities", Map.of("tools", Map.of()),
-                        "serverInfo", Map.of("name", "mock-aurora", "version", "1.0"));
-                case "tools/list" -> Map.of("tools", List.of(
-                        Map.of("name", "get_updates", "description", "Обновления релиза",
-                                "inputSchema", Map.of("type", "object")),
-                        Map.of("name", "delete_release", "description", "Удалить релиз",
-                                "inputSchema", Map.of("type", "object"))));
-                case "tools/call" -> {
-                    assertEquals("get_updates", message.path("params").path("name").asString());
-                    sourceCalls.incrementAndGet();
-                    yield Map.of("content", List.of(Map.of("type", "text",
-                            "text", "Релиз перенесли на 25 ноября из-за сбоя сборки в CI.")));
-                }
-                default -> throw new IllegalArgumentException("Unexpected MCP request");
-            };
-            byte[] body = mapper.writeValueAsString(Map.of("jsonrpc", "2.0", "id", message.get("id"),
-                    "result", result)).getBytes(StandardCharsets.UTF_8);
-            request.getResponseHeaders().set("Content-Type", "application/json");
-            request.sendResponseHeaders(200, body.length);
-            request.getResponseBody().write(body);
-        }
     }
 
     private ChatResponse toolCall(String name, String arguments) {
