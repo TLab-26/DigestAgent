@@ -28,10 +28,9 @@ public class DigestHistoryService {
     public Result search(Long userId, ZoneId zone, String query, LocalDate from, LocalDate until) {
         try {
             String input = EmbeddingText.QUERY_PREFIX + query;
-            var vector = new DigestChunk();
-            vector.setEmbeddingFromFloats(embeddingClient.embed(List.of(input)).getFirst());
+            String vector = DigestChunk.toVectorLiteral(embeddingClient.embed(List.of(input)).getFirst());
             var result = chunkRepository.search(userId, startOfDay(from, zone), startOfDay(until, zone),
-                    vector.getEmbedding());
+                    vector);
             List<Match> matches = result.matches().stream()
                     .map(match -> new Match(match.digestId(), DigestService.DIGEST_PATH + "/" + match.digestId(),
                             match.title(), match.createdAt(), match.chunkIndex(), match.text(), match.score(),

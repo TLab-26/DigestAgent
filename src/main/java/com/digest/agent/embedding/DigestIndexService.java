@@ -118,38 +118,19 @@ public class DigestIndexService {
                 return false;
             }
             Digest digest = current.get();
-            Set<Integer> savedIndices = new HashSet<>(chunkRepository.findChunkIndices(digest.getId(), snapshot.userId()));
-            List<DigestChunk> chunks = new ArrayList<>();
-            for (int offset = 0; offset < batch.size(); offset++) {
-                Fragment fragment = batch.get(offset);
-                if (savedIndices.add(fragment.index())) {
-                    DigestChunk chunk = DigestChunk.builder()
-                            .digest(digest)
-                            .user(digest.getUser())
-                            .chunkIndex(fragment.index())
-                            .chunkText(fragment.text())
-                            .build();
-                    chunk.setEmbeddingFromFloats(vectors.get(offset));
-                    chunks.add(chunk);
-                }
+            if (!batch.isEmpty()) {
+                chunkRepository.insertBatch(digest.getId(), snapshot.userId(),
+                        batch.stream().map(Fragment::index).toArray(Integer[]::new),
+                        batch.stream().map(Fragment::text).toArray(String[]::new),
+                        vectors.stream().map(DigestChunk::toVectorLiteral).toArray(String[]::new));
             }
-            chunkRepository.saveAll(chunks);
-            if (lastBatch && complete(savedIndices, fragmentCount)) {
+            if (lastBatch && chunkRepository.hasCompleteIndex(digest.getId(), snapshot.userId(), fragmentCount)) {
                 digest.setIndexedContentHash(snapshot.hash());
                 digest.setIndexErrorCode(null);
                 digest.setIndexRetryAfter(null);
             }
             return true;
         }));
-    }
-
-    private boolean complete(Set<Integer> indices, int fragmentCount) {
-        for (int index = 0; index < fragmentCount; index++) {
-            if (!indices.contains(index)) {
-                return false;
-            }
-        }
-        return fragmentCount > 0 && indices.size() == fragmentCount;
     }
 
     private void recordFailure(Snapshot snapshot, EmbeddingOperationException exception) {
@@ -162,7 +143,7 @@ public class DigestIndexService {
     private Optional<Digest> lockCurrent(Snapshot snapshot) {
         return digestRepository.findForUpdate(snapshot.digestId(), snapshot.userId())
                 .filter(digest -> digest.getIndexedContentHash() == null
-                        && snapshot.hash().equals(OpenRouterEmbeddingClient.hash(digest.getContent())));
+                        && snapshot.content().equals(digest.getContent()));
     }
 
     private record Fragment(int index, String text, String input) {}
