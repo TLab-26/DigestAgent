@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1370 760" role="img" aria-labelledby="title desc">
+  <title id="title">Индексация после сохранения сводки</title>
+  <desc id="desc">DigestGenerationService передаёт сводку в DigestService. После коммита DigestIndexWorker запускает DigestIndexService. Он получает и сохраняет недостающие пакеты, затем отмечает готовность индекса.</desc>
+  <defs>
+    <marker id="call" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 10 5 0 10z" fill="#344b65"/>
+    </marker>
+    <marker id="reply" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M1 1 9 5 1 9" fill="none" stroke="#344b65" stroke-width="1.5"/>
+    </marker>
+    <style>
+      .call, .reply, .async { fill: none; stroke: #344b65; stroke-width: 1.55; }
+      .call { marker-end: url(#call); }
+      .reply { stroke-dasharray: 5 4; marker-end: url(#reply); }
+      .async { marker-end: url(#reply); }
+    </style>
+  </defs>
+  <rect width="1370" height="760" fill="#fff"/>
+  <g font-family="Arial, sans-serif" fill="#162a40" font-size="17">
+    <text x="24" y="34" font-size="24" font-weight="700">Индексация после сохранения сводки</text>
+    <path d="M108 117 V740 M299 117 V740 M484 117 V740 M673 117 V740 M864 117 V740 M1057 117 V740 M1255 117 V740"
+          fill="none" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 5"/>
+    <g text-anchor="middle" font-weight="700" font-size="15" fill="#162a40">
+      <rect x="14" y="54" width="188" height="63" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
+      <text x="108" y="81">DigestGenerationService</text>
+      <text x="108" y="102" font-size="13" font-weight="400">плановая или разовая сводка</text>
+      <rect x="218" y="54" width="162" height="63" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
+      <text x="299" y="81">DigestService</text>
+      <text x="299" y="102" font-size="13" font-weight="400">DigestAgent</text>
+      <rect x="396" y="54" width="176" height="63" rx="4" fill="#f2f5f9" stroke="#839ab3"/>
+      <text x="484" y="81">DigestRepository</text>
+      <text x="484" y="102" font-size="13" font-weight="400">Spring Data JPA</text>
+      <rect x="586" y="54" width="174" height="63" rx="4" fill="#eaf3ff" stroke="#839ab3"/>
+      <text x="673" y="81">DigestIndexWorker</text>
+      <text x="673" y="102" font-size="13" font-weight="400">digestIndexExecutor</text>
+      <rect x="778" y="54" width="172" height="63" rx="4" fill="#eaf3ff" stroke="#839ab3"/>
+      <text x="864" y="81">DigestIndexService</text>
+      <text x="864" y="102" font-size="13" font-weight="400">DigestAgent</text>
+      <rect x="960" y="54" width="194" height="63" rx="4" fill="#eaf3ff" stroke="#839ab3"/>
+      <text x="1057" y="81" font-size="13.5">OpenRouterEmbeddingClient</text>
+      <text x="1057" y="102" font-size="13" font-weight="400">HTTP</text>
+      <rect x="1169" y="54" width="172" height="63" rx="4" fill="#eaf5ef" stroke="#839ab3"/>
+      <text x="1255" y="90">PostgreSQL</text>
+    </g>
+    <g fill="none" stroke="#839ab3">
+      <rect x="807" y="508" width="513" height="225"/>
+      <path d="M807 533 H844 L859 508"/>
+      <path d="M25 312 H1344" stroke-dasharray="5 4"/>
+    </g>
+    <g fill="#dbeaff" stroke="#5278a0">
+      <rect x="103" y="146" width="10" height="138" rx="1"/>
+      <rect x="294" y="153" width="10" height="131" rx="1"/>
+      <rect x="479" y="198" width="10" height="43" rx="1"/>
+      <rect x="294" y="329" width="10" height="27" rx="1"/>
+      <rect x="668" y="356" width="10" height="45" rx="1"/>
+      <rect x="859" y="401" width="10" height="319" rx="1"/>
+      <rect x="1250" y="446" width="10" height="53" rx="1"/>
+      <rect x="1052" y="568" width="10" height="45" rx="1"/>
+      <rect x="1250" y="679" width="10" height="41" rx="1"/>
+    </g>
+    <g text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="4" stroke-linejoin="round">
+      <path d="M113 153 H294" class="call"/>
+      <text x="203.5" y="143">save(…)</text>
+      <path d="M304 198 H479" class="call"/>
+      <text x="391.5" y="188">save(digest)</text>
+      <path d="M479 241 H304" class="reply"/>
+      <text x="391.5" y="231">Digest с ID</text>
+      <text x="394" y="266" font-size="14">Регистрация afterCommit</text>
+      <path d="M294 284 H113" class="reply"/>
+      <text x="203.5" y="274">Digest</text>
+      <text x="145" y="304" font-size="15">Коммит сохранения</text>
+      <path d="M304 356 H668" class="call"/>
+      <text x="477" y="330">submit(digestId, userId)</text>
+      <text x="477" y="347" font-size="14">из afterCommit</text>
+      <path d="M678 401 H859" class="async"/>
+      <text x="768.5" y="391" font-size="15">index(digestId, userId)</text>
+      <path d="M869 446 H1250" class="call"/>
+      <text x="957" y="436">Прочитать сводку</text>
+      <path d="M1250 499 H869" class="reply"/>
+      <text x="1157" y="472" font-size="14">Текст, хеш индекса</text>
+      <text x="1157" y="490" font-size="14">и готовые chunkIndex</text>
+      <text x="827" y="527" font-size="13" font-weight="700">loop</text>
+      <text x="1015" y="527" font-size="14">[есть недостающие фрагменты]</text>
+      <path d="M869 568 H1052" class="call"/>
+      <text x="960.5" y="541" font-size="15">embed(input)</text>
+      <text x="960.5" y="559" font-size="14">Следующий пакет</text>
+      <path d="M1052 613 H869" class="reply"/>
+      <text x="960.5" y="603">Векторы пакета</text>
+      <path d="M869 679 H1250" class="call"/>
+      <text x="1157" y="652">Записать пакет</text>
+      <text x="1157" y="670" font-size="14">Хеш после последнего</text>
+      <path d="M1250 720 H869" class="reply"/>
+      <text x="1157" y="710">Пакет записан</text>
+    </g>
+  </g>
+</svg>
