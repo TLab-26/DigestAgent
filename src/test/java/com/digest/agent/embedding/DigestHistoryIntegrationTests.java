@@ -432,6 +432,7 @@ class DigestHistoryIntegrationTests {
         User user = userService.getDefaultUser();
         try (var server = new MockMcpServer(0)) {
             var indexing = new CountDownLatch(2);
+            when(client.isAvailable()).thenReturn(true);
             var realWorker = new DigestIndexWorker(digestIndexService, digestRepository, client,
                     task -> executor.execute(() -> {
                         try {

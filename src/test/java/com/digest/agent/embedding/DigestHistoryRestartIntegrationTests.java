@@ -44,6 +44,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -81,8 +82,6 @@ class DigestHistoryRestartIntegrationTests {
     }
 
     @Autowired
-    private DigestIndexService digestIndexService;
-    @Autowired
     private DigestRepository digestRepository;
     @Autowired
     private DigestChunkRepository chunkRepository;
@@ -104,8 +103,6 @@ class DigestHistoryRestartIntegrationTests {
     @MockitoBean
     private OpenRouterEmbeddingClient client;
     @MockitoBean
-    private DigestIndexWorker worker;
-    @MockitoBean
     private ChatModel chatModel;
 
     private static Long ownerId;
@@ -120,11 +117,7 @@ class DigestHistoryRestartIntegrationTests {
     @Order(1)
     @DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
     void savesAndIndexesDigestsBeforeRestart() {
-        var submitted = new ArrayList<Long>();
-        when(worker.submit(anyLong(), anyLong())).thenAnswer(call -> {
-            submitted.add(call.getArgument(0));
-            return true;
-        });
+        when(client.isAvailable()).thenReturn(true);
         when(client.embed(anyList())).thenAnswer(call -> vectors(call.getArgument(0)));
 
         var owner = userService.getDefaultUser();
@@ -136,10 +129,8 @@ class DigestHistoryRestartIntegrationTests {
         oneOffId = digestService.save(owner, null, "Причина переноса", REASON_FACT).getId();
         plannedContent = RELEASE_FACT;
         oneOffContent = REASON_FACT;
-        assertEquals(List.of(plannedId, oneOffId), submitted);
-        for (Long digestId : submitted) {
-            digestIndexService.index(digestId, ownerId);
-            assertNotNull(digestRepository.findById(digestId).orElseThrow().getIndexedContentHash());
+        for (Long digestId : List.of(plannedId, oneOffId)) {
+            await().until(() -> digestRepository.findById(digestId).orElseThrow().getIndexedContentHash() != null);
             assertEquals(List.of(0), chunkRepository.findChunkIndices(digestId, ownerId));
         }
 

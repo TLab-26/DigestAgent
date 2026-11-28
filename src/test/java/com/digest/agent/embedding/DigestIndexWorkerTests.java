@@ -24,6 +24,7 @@ class DigestIndexWorkerTests {
 
     @Test
     void coalescesPendingTasksAndCleansUpAfterFailure() {
+        when(client.isAvailable()).thenReturn(true);
         assertTrue(worker.submit(1L, 2L));
         assertTrue(worker.submit(1L, 2L));
         ArgumentCaptor<Runnable> task = ArgumentCaptor.forClass(Runnable.class);

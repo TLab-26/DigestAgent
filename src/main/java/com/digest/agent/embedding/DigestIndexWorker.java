@@ -81,7 +81,9 @@ public class DigestIndexWorker {
 
     private void index(Long digestId, Long userId) {
         try {
-            digestIndexService.index(digestId, userId);
+            if (embeddingClient.isAvailable()) {
+                digestIndexService.index(digestId, userId);
+            }
         } catch (EmbeddingOperationException exception) {
             log.warn("Индексация сводки {} приостановлена: {}", digestId, exception.getReason());
         } catch (RuntimeException exception) {
