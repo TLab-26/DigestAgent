@@ -29,7 +29,7 @@ public class DigestIndexService {
     public DigestIndexService(DigestRepository digestRepository, DigestChunkRepository chunkRepository,
                               TransactionOperations transactions, OpenRouterEmbeddingClient embeddingClient,
                               EmbeddingText embeddingText,
-                              @Value("${digest.embedding.poll-delay-ms:60000}") long pollDelayMs) {
+                              @Value("${digest.embedding.poll-delay-ms}") long pollDelayMs) {
         this.digestRepository = digestRepository;
         this.chunkRepository = chunkRepository;
         this.transactions = transactions;

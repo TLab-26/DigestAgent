@@ -33,8 +33,7 @@ import java.util.Set;
 @Component
 public class OpenRouterEmbeddingClient {
 
-    public static final String FREE_MODEL = "nvidia/nemotron-3.5-embed-1b:free";
-    private static final String CANONICAL_MODEL = "nvidia/nemotron-3.5-embed-1b";
+    private static final String FREE_SUFFIX = ":free";
     private static final int MODEL_DIMENSION = 2048;
     private static final int INDEX_DIMENSION = 1024;
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
@@ -82,7 +81,7 @@ public class OpenRouterEmbeddingClient {
         if (input.isEmpty()) {
             throw new IllegalArgumentException("Нужен хотя бы один текст для векторизации");
         }
-        String body = jsonMapper.writeValueAsString(new Request(FREE_MODEL, input, "float"));
+        String body = jsonMapper.writeValueAsString(new Request(model, input, "float"));
         long deadline = System.nanoTime() + REQUEST_BUDGET.toNanos();
         for (int attempt = 0; ; attempt++) {
             checkAvailable();
@@ -102,7 +101,7 @@ public class OpenRouterEmbeddingClient {
     }
 
     private void checkAvailable() {
-        if (uri == null || !FREE_MODEL.equals(model) || apiKey.isBlank() || "demo_key".equals(apiKey)) {
+        if (uri == null || !model.endsWith(FREE_SUFFIX) || apiKey.isBlank() || "demo_key".equals(apiKey)) {
             throw unavailable("CONFIGURATION", false, true, null);
         }
         EmbeddingProviderState.State state = providerState.find(configId);
@@ -186,9 +185,10 @@ public class OpenRouterEmbeddingClient {
                 throw invalid();
             }
             String responseModel = root.path("model").asString("");
+            boolean matchingModel = !responseModel.isBlank()
+                    && (model.equals(responseModel) || model.equals(responseModel + FREE_SUFFIX));
             JsonNode data = root.path("data");
-            if (root.hasNonNull("error") || !data.isArray() || data.size() != inputSize
-                    || !FREE_MODEL.equals(responseModel) && !CANONICAL_MODEL.equals(responseModel)) {
+            if (!matchingModel || root.hasNonNull("error") || !data.isArray() || data.size() != inputSize) {
                 throw invalid();
             }
             float[][] vectors = new float[inputSize][];

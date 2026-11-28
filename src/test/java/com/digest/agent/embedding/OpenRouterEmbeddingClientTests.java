@@ -26,6 +26,8 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 class OpenRouterEmbeddingClientTests {
+    private static final String TEST_MODEL_ID = "example/embedding";
+    private static final String REQUEST_MODEL = TEST_MODEL_ID + ":free";
 
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
     private final EmbeddingProviderState state = mock(EmbeddingProviderState.class);
@@ -51,7 +53,7 @@ class OpenRouterEmbeddingClientTests {
         });
         server.start();
         when(state.find(anyString())).thenReturn(new EmbeddingProviderState.State(null, false));
-        client = client(OpenRouterEmbeddingClient.FREE_MODEL);
+        client = client(REQUEST_MODEL);
     }
 
     @AfterEach
@@ -60,8 +62,8 @@ class OpenRouterEmbeddingClientTests {
     }
 
     @Test
-    void usesFreeModelAndReturnsNormalizedVectorsInInputOrder() {
-        replies.add(new Reply(200, response(OpenRouterEmbeddingClient.FREE_MODEL,
+    void usesConfiguredModelAndReturnsNormalizedVectorsInInputOrder() {
+        replies.add(new Reply(200, response(REQUEST_MODEL,
                 item(1, 0, 2) + "," + item(0, 3, 4)), null));
         var result = client.embed(List.of("passage: первая сводка", "passage: вторая сводка"));
         assertEquals(1024, result.getFirst().length);
@@ -69,7 +71,7 @@ class OpenRouterEmbeddingClientTests {
         assertEquals(0.8f, result.getFirst()[1], 0.0001f);
         assertEquals(1f, result.get(1)[1]);
         var request = jsonMapper.readTree(bodies.remove());
-        assertEquals(OpenRouterEmbeddingClient.FREE_MODEL, request.path("model").asString());
+        assertEquals(REQUEST_MODEL, request.path("model").asString());
         assertEquals("float", request.path("encoding_format").asString());
         assertEquals("passage: первая сводка", request.path("input").get(0).asString());
     }
@@ -77,9 +79,16 @@ class OpenRouterEmbeddingClientTests {
     @Test
     void retriesTemporaryFailureOnce() {
         replies.add(new Reply(503, "{}", null));
-        replies.add(new Reply(200, response("nvidia/nemotron-3.5-embed-1b", item(0, 1, 0)), null));
+        replies.add(new Reply(200, response(TEST_MODEL_ID, item(0, 1, 0)), null));
         assertEquals(1f, client.embed(List.of("query: вопрос")).getFirst()[0]);
         assertEquals(2, bodies.size());
+    }
+
+    @Test
+    void rejectsResponseForAnotherModel() {
+        replies.add(new Reply(200, response("example/other-embedding", item(0, 1, 0)), null));
+        var error = assertThrows(EmbeddingOperationException.class, () -> client.embed(List.of("query: вопрос")));
+        assertEquals(Code.INVALID_EMBEDDING, error.getCode());
     }
 
     @Test
@@ -141,10 +150,11 @@ class OpenRouterEmbeddingClientTests {
     }
 
     @Test
-    void rejectsMissingEndpointAndEmptyBatchBeforeNetworkAccess() {
+    void rejectsMissingEndpointBlankModelAndEmptyBatchBeforeNetworkAccess() {
         var unconfigured = new OpenRouterEmbeddingClient(jsonMapper, state,
-                "invalid", "test-key", OpenRouterEmbeddingClient.FREE_MODEL);
+                "invalid", "test-key", REQUEST_MODEL);
         assertFalse(unconfigured.isAvailable());
+        assertFalse(client(" ").isAvailable());
         assertThrows(IllegalArgumentException.class, () -> client.embed(List.of()));
         verifyNoInteractions(state);
     }
@@ -177,9 +187,9 @@ class OpenRouterEmbeddingClientTests {
     @Test
     void rejectsInvalidDimensionsDuplicatePositionsZeroNormAndMalformedBody() {
         List<Reply> invalid = List.of(
-                new Reply(200, response(OpenRouterEmbeddingClient.FREE_MODEL, "{\"index\":0,\"embedding\":[1]}"), null),
-                new Reply(200, response(OpenRouterEmbeddingClient.FREE_MODEL, item(0, 0, 0)), null),
-                new Reply(200, response(OpenRouterEmbeddingClient.FREE_MODEL, item(0, 1, 1) + "," + item(0, 1, 1)), null),
+                new Reply(200, response(REQUEST_MODEL, "{\"index\":0,\"embedding\":[1]}"), null),
+                new Reply(200, response(REQUEST_MODEL, item(0, 0, 0)), null),
+                new Reply(200, response(REQUEST_MODEL, item(0, 1, 1) + "," + item(0, 1, 1)), null),
                 new Reply(200, "{bad json", null),
                 new Reply(200, "", null)
         );

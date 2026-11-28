@@ -48,11 +48,11 @@ services:
       SERVER_ADDRESS: 0.0.0.0
       OPENAI_API_KEY: ${OPENAI_API_KEY:-demo_key}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://openrouter.ai/api/v1}
-      OPENAI_MODEL: ${OPENAI_MODEL:-deepseek/deepseek-v4.1-flash-1017}
-      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-nvidia/nemotron-3.5-embed-1b:free}
-      EMBEDDING_MIN_SCORE: ${EMBEDDING_MIN_SCORE:-0.60}
-      EMBEDDING_POLL_DELAY_MS: ${EMBEDDING_POLL_DELAY_MS:-60000}
-      EMBEDDING_BATCH_SIZE: ${EMBEDDING_BATCH_SIZE:-20}
+      OPENAI_MODEL:
+      EMBEDDING_MODEL:
+      EMBEDDING_MIN_SCORE:
+      EMBEDDING_POLL_DELAY_MS:
+      EMBEDDING_BATCH_SIZE:
     deploy:
       resources:
         limits:

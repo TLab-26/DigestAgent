@@ -30,7 +30,7 @@ public class DigestIndexWorker {
     public DigestIndexWorker(DigestIndexService digestIndexService, DigestRepository digestRepository,
                              OpenRouterEmbeddingClient embeddingClient,
                              @Qualifier("digestIndexExecutor") TaskExecutor executor,
-                             @Value("${digest.embedding.batch-size:20}") int batchSize) {
+                             @Value("${digest.embedding.batch-size}") int batchSize) {
         if (batchSize < 1) {
             throw new IllegalArgumentException("Размер пачки индексатора должен быть положительным");
         }
@@ -58,7 +58,7 @@ public class DigestIndexWorker {
         }
     }
 
-    @Scheduled(fixedDelayString = "${digest.embedding.poll-delay-ms:60000}")
+    @Scheduled(fixedDelayString = "${digest.embedding.poll-delay-ms}")
     public synchronized void checkDigests() {
         try {
             if (!embeddingClient.isAvailable()) {

@@ -315,6 +315,7 @@ class DigestHistoryIntegrationTests {
 
     @Test
     void indexesSavedDigestsAndSearchesWithTheHttpEmbeddingClient() throws Exception {
+        String model = "example/integration-embedding:free";
         String releaseDate = "Релиз Aurora перенесли. Новая дата релиза Aurora – 25 ноября.";
         String reason = "Релиз Aurora перенесли. Причина переноса релиза Aurora – сбой сборки в CI.";
         String unrelated = "Резервное копирование базы данных завершено. Тестовый стенд использует PostgreSQL 17.";
@@ -329,7 +330,7 @@ class DigestHistoryIntegrationTests {
         server.createContext("/api/v1/embeddings", exchange -> {
             try (exchange) {
                 var request = mapper.readTree(exchange.getRequestBody());
-                assertEquals(OpenRouterEmbeddingClient.FREE_MODEL, request.path("model").asString());
+                assertEquals(model, request.path("model").asString());
                 var data = new ArrayList<Map<String, Object>>();
                 for (var item : request.path("input")) {
                     String input = item.asString();
@@ -337,7 +338,7 @@ class DigestHistoryIntegrationTests {
                     float[] embedding = java.util.Arrays.copyOf(representations.get(input), 2048);
                     data.add(Map.of("index", data.size(), "embedding", embedding));
                 }
-                byte[] body = mapper.writeValueAsString(Map.of("model", OpenRouterEmbeddingClient.FREE_MODEL,
+                byte[] body = mapper.writeValueAsString(Map.of("model", model,
                         "data", data)).getBytes(StandardCharsets.UTF_8);
                 exchange.sendResponseHeaders(200, body.length);
                 exchange.getResponseBody().write(body);
@@ -347,7 +348,7 @@ class DigestHistoryIntegrationTests {
         try {
             var httpClient = new OpenRouterEmbeddingClient(mapper, providerState,
                     "http://127.0.0.1:" + server.getAddress().getPort() + "/api/v1",
-                    "test-key", OpenRouterEmbeddingClient.FREE_MODEL);
+                    "test-key", model);
             var indexer = new DigestIndexService(digestRepository, chunkRepository, transactions,
                     httpClient, embeddingText, 60_000);
             var history = new DigestHistoryService(httpClient, embeddingText, chunkRepository);

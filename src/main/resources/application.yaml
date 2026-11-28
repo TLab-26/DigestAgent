@@ -51,6 +51,7 @@ agent:
 
 digest:
   embedding:
+    # Смена модели требует совместимого токенизатора и перестроения индекса.
     model: ${EMBEDDING_MODEL:nvidia/nemotron-3.5-embed-1b:free}
     poll-delay-ms: ${EMBEDDING_POLL_DELAY_MS:60000}
     batch-size: ${EMBEDDING_BATCH_SIZE:20}
