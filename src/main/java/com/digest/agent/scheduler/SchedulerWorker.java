@@ -3,6 +3,8 @@ package com.digest.agent.scheduler;
 import java.util.Set;
 import java.util.List;
 import java.time.Instant;
+import java.time.Duration;
+import com.digest.agent.domain.exception.ScheduleExecutionException;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -22,6 +24,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Component
 public class SchedulerWorker {
+    private static final Duration RETRY_DELAY = Duration.ofMinutes(5);
     private static final int BATCH_SIZE = 100;
     private final ScheduleRepository scheduleRepository;
     private final SchedulerRunner runner;
@@ -46,6 +49,10 @@ public class SchedulerWorker {
             executor.execute(() -> {
                 try {
                     runner.run(scheduleId);
+                } catch (ScheduleExecutionException exception) {
+                    log.error("Failed to execute schedule {}", scheduleId, exception);
+                    var now = Instant.now();
+                    scheduleRepository.deferFailedRun(scheduleId, exception.getStoredNextRunAt(), now, now.plus(RETRY_DELAY));
                 } catch (Exception exception) {
                     log.error("Failed to run schedule {}", scheduleId, exception);
                 } finally {

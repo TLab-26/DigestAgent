@@ -14,6 +14,7 @@ import com.digest.agent.domain.repository.ScheduleRepository;
 import com.digest.agent.domain.repository.UserRepository;
 import com.digest.agent.mcp.MockMcpServer;
 import com.digest.agent.scheduler.SchedulerRunner;
+import com.digest.agent.scheduler.SchedulerWorker;
 import com.digest.agent.service.ChatService;
 import com.digest.agent.service.DigestService;
 import com.digest.agent.service.UserService;
@@ -29,6 +30,7 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.TaskExecutor;
+import org.springframework.data.domain.Pageable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -132,6 +134,40 @@ class DigestHistoryIntegrationTests {
     private DigestIndexWorker worker;
     @MockitoBean
     private ChatModel chatModel;
+
+    @Test
+    void failedGenerationIsDeferredUntilRetryTime() {
+        var scheduler = new SchedulerWorker(schedulerRunner, Runnable::run, scheduleRepository);
+        when(chatModel.call(any(Prompt.class))).thenThrow(new IllegalStateException("Generation failed"));
+
+        for (Instant initialDue : new Instant[] {Instant.EPOCH, null}) {
+            var schedule = scheduleRepository.save(Schedule.builder().user(user()).title("Retry")
+                    .cronExpression("0 0 9 * * *").promptTemplate("Retry")
+                    .createdAt(Instant.EPOCH).nextRunAt(initialDue).build());
+            Long id = schedule.getId();
+            Instant beforeFailure = Instant.now();
+            scheduler.submit(id);
+            Instant afterFailure = Instant.now();
+
+            var failed = scheduleRepository.findById(id).orElseThrow();
+            assertNull(failed.getLastRunAt());
+            assertEquals(initialDue, failed.getNextRunAt());
+            Instant retryAt = failed.getLockedUntil();
+            assertNotNull(retryAt);
+            assertFalse(retryAt.isBefore(beforeFailure.plusSeconds(300).minusMillis(1)));
+            assertFalse(retryAt.isAfter(afterFailure.plusSeconds(300).plusMillis(1)));
+            assertFalse(scheduleRepository.findDueIds(retryAt.minusMillis(1), 0, Pageable.unpaged()).contains(id));
+            assertTrue(scheduleRepository.findDueIds(retryAt, 0, Pageable.unpaged()).contains(id));
+
+            var nextOccurrence = retryAt.plusSeconds(3600);
+            failed.setNextRunAt(nextOccurrence);
+            failed.setLockedUntil(null);
+            scheduleRepository.saveAndFlush(failed);
+            scheduleRepository.deferFailedRun(id, initialDue, retryAt, nextOccurrence);
+            assertNull(scheduleRepository.findById(id).orElseThrow().getLockedUntil());
+        }
+        verify(chatModel, times(2)).call(any(Prompt.class));
+    }
 
     @Test
     void enqueuesOnlyAfterCommitAndNeverAfterRollback() {
