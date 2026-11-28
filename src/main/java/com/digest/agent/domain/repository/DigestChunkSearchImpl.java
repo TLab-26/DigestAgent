@@ -34,26 +34,23 @@ public class DigestChunkSearchImpl implements DigestChunkSearch {
                     WHERE user_id = :userId AND content !~ '^[[:space:]]*$'
                       AND (CAST(:fromDate AS timestamptz) IS NULL OR created_at >= :fromDate)
                       AND (CAST(:untilDate AS timestamptz) IS NULL OR created_at < :untilDate)
-                ), candidates AS MATERIALIZED (
+                ), scored AS MATERIALIZED (
                     SELECT d.id AS digest_id, d.title, d.created_at, d.schedule_id,
-                           c.chunk_index, c.chunk_text, c.embedding
+                           c.chunk_index, c.chunk_text,
+                           1 - (c.embedding <=> CAST(:vector AS vector)) AS score
                     FROM scoped d
                     JOIN digest_chunks c ON c.digest_id = d.id AND c.user_id = :userId
                     WHERE d.indexed_content_hash IS NOT NULL
-                ), scored AS (
-                    SELECT digest_id, title, created_at, schedule_id, chunk_index, chunk_text,
-                           1 - (embedding <=> CAST(:vector AS vector)) AS score
-                    FROM candidates
-                ), top_matches AS (
-                    SELECT * FROM scored WHERE score >= :minScore
-                    ORDER BY score DESC, digest_id, chunk_index
-                    LIMIT 5
                 )
                 SELECT coverage.partial, m.*, s.title AS schedule_title
                 FROM (SELECT EXISTS (
                     SELECT 1 FROM scoped WHERE indexed_content_hash IS NULL
                 ) AS partial) coverage
-                LEFT JOIN top_matches m ON TRUE
+                LEFT JOIN (
+                    SELECT * FROM scored WHERE score >= :minScore
+                    ORDER BY score DESC, digest_id, chunk_index
+                    LIMIT 5
+                ) m ON TRUE
                 LEFT JOIN schedules s ON s.id = m.schedule_id AND s.user_id = :userId
                 ORDER BY m.score DESC NULLS LAST, m.digest_id, m.chunk_index
                 """)
