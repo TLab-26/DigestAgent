@@ -43,6 +43,7 @@ dependencies {
 	testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-flyway-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
+	testImplementation("org.awaitility:awaitility")
 	testImplementation("org.testcontainers:testcontainers-postgresql")
 	testImplementation("org.testcontainers:testcontainers-junit-jupiter")
 	testCompileOnly("org.projectlombok:lombok")
@@ -64,13 +65,22 @@ val downloadEmbeddingTokenizer = tasks.register("downloadEmbeddingTokenizer") {
 	val tokenizerUrl = "https://huggingface.co/nvidia/Nemotron-3.5-Embed-1B-BF16/resolve/e24ca1e346bcc53572bd7bdc02b3e8ebf66c197c/tokenizer.json"
 	val checksum = "b78fc125e4896d169ab6683914ba1e9515eed36a65faffa2421d4cdb3061de02"
 	val output = layout.buildDirectory.file("tokenizer/tokenizer.json")
+	val localTokenizer = providers.gradleProperty("embeddingTokenizerFile").map { file(it) }
+	val offline = gradle.startParameter.isOffline
+	inputs.file(localTokenizer).optional()
 	inputs.property("checksum", checksum)
 	outputs.file(output)
 	doLast {
-		val connection = URI.create(tokenizerUrl).toURL().openConnection()
-		connection.connectTimeout = 15_000
-		connection.readTimeout = 30_000
-		val bytes = connection.getInputStream().use { it.readBytes() }
+		val bytes = localTokenizer.orNull?.readBytes() ?: if (offline) {
+			val cached = output.get().asFile
+			check(cached.isFile) { "Supply -PembeddingTokenizerFile=/path/to/tokenizer.json for an offline build" }
+			cached.readBytes()
+		} else {
+			URI.create(tokenizerUrl).toURL().openConnection().apply {
+				connectTimeout = 15_000
+				readTimeout = 30_000
+			}.getInputStream().use { it.readBytes() }
+		}
 		val actual = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
 		check(actual == checksum) { "Unexpected Nemotron tokenizer checksum" }
 		val file = output.get().asFile
