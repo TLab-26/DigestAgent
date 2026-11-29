@@ -27,15 +27,18 @@ public interface DigestRepository extends JpaRepository<Digest, Long> {
             """, nativeQuery = true)
     Optional<Digest> findIndexableForUpdate(Long id, Long userId);
 
+    @Query("select coalesce(max(d.id), 0) from Digest d")
+    long maxDigestId();
+
     @Query(value = """
             SELECT id AS "digestId", user_id AS "userId"
             FROM digests
-            WHERE id > :afterId AND indexed_content_hash IS NULL
+            WHERE id > :afterId AND id <= :throughId AND indexed_content_hash IS NULL
               AND content !~ '^[[:space:]]*$'
               AND (index_error_code IS NULL OR index_retry_after <= :now)
             ORDER BY id LIMIT :batchSize
             """, nativeQuery = true)
-    List<PendingDigest> findPendingIndex(long afterId, Instant now, int batchSize);
+    List<PendingDigest> findPendingIndex(long afterId, long throughId, Instant now, int batchSize);
 
     interface PendingDigest {
         Long getDigestId();

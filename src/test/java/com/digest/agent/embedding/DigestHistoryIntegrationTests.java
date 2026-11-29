@@ -20,20 +20,22 @@ import com.digest.agent.service.DigestService;
 import com.digest.agent.service.UserService;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
-import org.springframework.ai.chat.messages.UserMessage;
+import org.mockito.AdditionalAnswers;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.ToolResponseMessage;
+import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.core.task.TaskExecutor;
-import org.springframework.data.domain.Pageable;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.core.task.TaskExecutor;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.data.domain.Pageable;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -48,11 +50,13 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.sql.DriverManager;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.List;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -194,7 +198,7 @@ class DigestHistoryIntegrationTests {
         User user = user();
         when(worker.submit(anyLong(), eq(user.getId()))).thenThrow(new IllegalStateException());
         Digest saved = digestService.save(user, null, "Сводка", "Останется в истории");
-        assertTrue(digestRepository.findPendingIndex(0, Instant.now(), 200).stream()
+        assertTrue(digestRepository.findPendingIndex(0, Long.MAX_VALUE, Instant.now(), 200).stream()
                 .anyMatch(candidate -> candidate.getDigestId().equals(saved.getId())));
     }
 
@@ -205,14 +209,14 @@ class DigestHistoryIntegrationTests {
         when(client.embed(argThat(input -> input != null && input.getFirst().startsWith("query: "))))
                 .thenReturn(List.of(vector(1, 0)));
         digestIndexService.index(blank.getId(), user.getId());
-        assertEquals("ok", search(user).status());
+        assertEquals(HistoryResponse.Status.OK, search(user).status());
         assertTrue(search(user).matches().isEmpty());
 
         String longContent = IntStream.range(0, 550)
                 .mapToObj(number -> "Обновление " + number + ": релиз Aurora перенесли, причину уточняет команда.")
                 .collect(Collectors.joining("\n"));
         Digest digest = digestService.save(user, null, "Длинная", longContent);
-        assertTrue(digestRepository.findPendingIndex(0, Instant.now(), 200).stream()
+        assertTrue(digestRepository.findPendingIndex(0, Long.MAX_VALUE, Instant.now(), 200).stream()
                 .anyMatch(candidate -> candidate.getDigestId().equals(digest.getId())
                         && candidate.getUserId().equals(user.getId())));
         AtomicInteger passages = new AtomicInteger();
@@ -230,7 +234,7 @@ class DigestHistoryIntegrationTests {
         var indices = chunkRepository.findChunkIndices(digest.getId(), user.getId());
         assertFalse(indices.isEmpty());
         assertNull(digestRepository.findById(digest.getId()).orElseThrow().getIndexedContentHash());
-        assertEquals("partial", search(user).status());
+        assertEquals(HistoryResponse.Status.PARTIAL, search(user).status());
         assertTrue(search(user).matches().isEmpty());
 
         var restartedIndexer = new DigestIndexService(digestRepository, chunkRepository, transactions, client,
@@ -241,7 +245,7 @@ class DigestHistoryIntegrationTests {
                 .flatMap(List::stream).noneMatch(sentBatches.getFirst()::contains));
         assertNotNull(digestRepository.findById(digest.getId()).orElseThrow().getIndexedContentHash());
         assertTrue(chunkRepository.findChunkIndices(digest.getId(), user.getId()).size() > indices.size());
-        assertEquals("ok", search(user).status());
+        assertEquals(HistoryResponse.Status.OK, search(user).status());
         assertTrue(search(user).matches().stream().allMatch(match -> match.digestId().equals(digest.getId())));
 
         int calls = passages.get();
@@ -364,11 +368,11 @@ class DigestHistoryIntegrationTests {
                 assertEquals(List.of(0), chunkRepository.findChunkIndices(digest.getId(), owner.getId()));
             }
             var result = history.search(owner.getId(), ZoneId.of("Europe/Samara"), question, null, null);
-            assertEquals("ok", result.status());
+            assertEquals(HistoryResponse.Status.OK, result.status());
             assertEquals(List.of(first.getId(), second.getId()),
-                    result.matches().stream().map(DigestHistoryService.Match::digestId).toList());
+                    result.matches().stream().map(HistoryResponse.Match::digestId).toList());
             assertEquals(List.of(releaseDate, reason), result.matches().stream()
-                    .map(DigestHistoryService.Match::text).toList());
+                    .map(HistoryResponse.Match::text).toList());
             assertEquals(0.6889, result.matches().get(0).score(), 1e-6);
             assertEquals(0.6515, result.matches().get(1).score(), 1e-6);
             assertEquals(List.of("passage: " + releaseDate, "passage: " + reason, "passage: " + unrelated,
@@ -391,7 +395,53 @@ class DigestHistoryIntegrationTests {
         var result = digestHistoryService.search(user.getId(), ZoneId.of("Europe/Samara"), "релиз",
                 start, start.plusDays(1));
         assertEquals(List.of(expected.getId()), result.matches().stream()
-                .map(DigestHistoryService.Match::digestId).toList());
+                .map(HistoryResponse.Match::digestId).toList());
+    }
+
+    @Test
+    void boundsSearchTimeWhenAnotherTransactionHoldsTheTable() throws Exception {
+        try (var connection = DriverManager.getConnection(
+                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+             var statement = connection.createStatement()) {
+            connection.setAutoCommit(false);
+            statement.execute("SET LOCAL idle_in_transaction_session_timeout = '10s'");
+            statement.execute("LOCK TABLE digest_chunks IN ACCESS EXCLUSIVE MODE");
+            var failure = assertThrows(org.springframework.dao.DataAccessException.class,
+                    () -> chunkRepository.search(1L, null, null, DigestChunk.toVectorLiteral(vector(1, 0))));
+            var cause = assertInstanceOf(SQLException.class, failure.getMostSpecificCause());
+            assertEquals("57014", cause.getSQLState());
+            connection.rollback();
+        }
+    }
+
+    @Test
+    void resumesAfterProviderRecoveryWithoutEditingDigest() {
+        var owner = user();
+        var digest = digestService.save(owner, null, "Дата", "Релиз завтра");
+        var failure = new EmbeddingOperationException(
+                EmbeddingOperationException.Code.EMBEDDING_UNAVAILABLE, "HTTP_402", false, true, null);
+        when(client.embed(anyList())).thenThrow(failure).thenAnswer(call -> vectors(call.getArgument(0)));
+        assertSame(failure, assertThrows(EmbeddingOperationException.class,
+                () -> digestIndexService.index(digest.getId(), owner.getId())));
+        assertNull(digestRepository.findById(digest.getId()).orElseThrow().getIndexErrorCode());
+        digestIndexService.index(digest.getId(), owner.getId());
+        assertNotNull(digestRepository.findById(digest.getId()).orElseThrow().getIndexedContentHash());
+    }
+
+    @Test
+    void keepsEmbeddingFailureIfRecordingItsStateFails() {
+        var owner = user();
+        var digest = digestService.save(owner, null, "Дата", "Релиз завтра");
+        var storage = new DataAccessResourceFailureException("test");
+        var failingRepository = mock(DigestRepository.class, AdditionalAnswers.delegatesTo(digestRepository));
+        doThrow(storage).when(failingRepository).findForUpdate(digest.getId(), owner.getId());
+        var indexer = new DigestIndexService(failingRepository, chunkRepository, transactions, client, embeddingText, 1000);
+        var failure = new EmbeddingOperationException(
+                EmbeddingOperationException.Code.EMBEDDING_UNAVAILABLE, "HTTP_413", false, false, null);
+        when(client.embed(anyList())).thenThrow(failure);
+        assertSame(failure, assertThrows(EmbeddingOperationException.class,
+                () -> indexer.index(digest.getId(), owner.getId())));
+        assertArrayEquals(new Throwable[]{storage}, failure.getSuppressed());
     }
 
     @Test
@@ -403,9 +453,9 @@ class DigestHistoryIntegrationTests {
         assertThrows(EmbeddingOperationException.class, () -> digestIndexService.index(saved.getId(), user.getId()));
         Instant retryAt = digestRepository.findById(saved.getId()).orElseThrow().getIndexRetryAfter();
         assertTrue(retryAt.isAfter(Instant.now()));
-        assertTrue(digestRepository.findPendingIndex(saved.getId() - 1, Instant.now(), 1).stream()
+        assertTrue(digestRepository.findPendingIndex(saved.getId() - 1, Long.MAX_VALUE, Instant.now(), 1).stream()
                 .noneMatch(candidate -> candidate.getDigestId().equals(saved.getId())));
-        assertEquals(saved.getId(), digestRepository.findPendingIndex(saved.getId() - 1, retryAt, 1)
+        assertEquals(saved.getId(), digestRepository.findPendingIndex(saved.getId() - 1, Long.MAX_VALUE, retryAt, 1)
                 .getFirst().getDigestId());
     }
 
@@ -531,7 +581,7 @@ class DigestHistoryIntegrationTests {
         return new ChatResponse(List.of(new Generation(new AssistantMessage(content))));
     }
 
-    private DigestHistoryService.Result search(User user) {
+    private HistoryResponse.Result search(User user) {
         return digestHistoryService.search(user.getId(), ZoneId.of("UTC"), "релиз Aurora", null, null);
     }
 

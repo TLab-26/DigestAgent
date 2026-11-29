@@ -25,7 +25,7 @@ public interface DigestChunkRepository extends JpaRepository<DigestChunk, Long>,
     void insertBatch(Long digestId, Long userId, Integer[] indices, String[] texts, String[] vectors);
 
     @Query(value = """
-            SELECT count(*) = :expected AND min(chunk_index) = 0 AND max(chunk_index) = :expected - 1
+            SELECT :expected > 0 AND count(*) = :expected AND min(chunk_index) = 0 AND max(chunk_index) = :expected - 1
             FROM digest_chunks WHERE digest_id = :digestId AND user_id = :userId
             """, nativeQuery = true)
     boolean hasCompleteIndex(Long digestId, Long userId, int expected);

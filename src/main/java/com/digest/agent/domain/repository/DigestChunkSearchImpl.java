@@ -3,6 +3,7 @@ package com.digest.agent.domain.repository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Types;
 import java.time.Instant;
@@ -26,6 +27,7 @@ public class DigestChunkSearchImpl implements DigestChunkSearch {
     }
 
     @Override
+    @Transactional(readOnly = true, timeoutString = "${digest.embedding.search-timeout-seconds:3}")
     public Result search(Long userId, Instant from, Instant until, String vector) {
         var rows = jdbcClient.sql("""
                 WITH scoped AS MATERIALIZED (

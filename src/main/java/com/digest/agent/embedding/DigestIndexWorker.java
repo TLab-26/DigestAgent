@@ -26,6 +26,7 @@ public class DigestIndexWorker {
     private final int batchSize;
     private final Set<Long> pending = ConcurrentHashMap.newKeySet();
     private long afterId;
+    private long throughId;
 
     public DigestIndexWorker(DigestIndexService digestIndexService, DigestRepository digestRepository,
                              OpenRouterEmbeddingClient embeddingClient,
@@ -64,19 +65,32 @@ public class DigestIndexWorker {
             if (!embeddingClient.isAvailable()) {
                 return;
             }
-            var digests = digestRepository.findPendingIndex(afterId, Instant.now(), batchSize);
+            if (throughId == 0) {
+                throughId = digestRepository.maxDigestId();
+            }
+            var digests = digestRepository.findPendingIndex(afterId, throughId, Instant.now(), batchSize);
             for (var digest : digests) {
                 if (!submit(digest.getDigestId(), digest.getUserId())) {
                     return;
                 }
                 afterId = digest.getDigestId();
             }
-            if (digests.size() < batchSize) {
+            if (digests.size() < batchSize || afterId >= throughId) {
                 afterId = 0;
+                throughId = 0;
             }
         } catch (DataAccessException exception) {
-            log.warn("Не удалось прочитать сводки для индексации: {}", exception.getClass().getSimpleName());
+            log.warn("Не удалось проверить очередь индексации или состояние провайдера: {}", failureLocation(exception));
         }
+    }
+
+    private String failureLocation(Throwable exception) {
+        Throwable cause = exception;
+        while (cause.getCause() != null && cause.getCause() != cause) {
+            cause = cause.getCause();
+        }
+        String location = cause.getStackTrace().length == 0 ? "" : " at " + cause.getStackTrace()[0];
+        return cause.getClass().getSimpleName() + location;
     }
 
     private void index(Long digestId, Long userId) {
@@ -85,9 +99,13 @@ public class DigestIndexWorker {
                 digestIndexService.index(digestId, userId);
             }
         } catch (EmbeddingOperationException exception) {
+            for (Throwable secondary : exception.getSuppressed()) {
+                log.error("Сбой записи состояния индексации сводки {} после {}: {}", digestId,
+                        exception.getReason(), secondary.getClass().getSimpleName());
+            }
             log.warn("Индексация сводки {} приостановлена: {}", digestId, exception.getReason());
         } catch (RuntimeException exception) {
-            log.error("Не удалось проиндексировать сводку {}: {}", digestId, exception.getClass().getSimpleName());
+            log.error("Не удалось проиндексировать сводку {}: {}", digestId, failureLocation(exception));
         } finally {
             pending.remove(digestId);
         }
