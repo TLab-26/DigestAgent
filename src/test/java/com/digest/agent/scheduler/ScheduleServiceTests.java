@@ -3,7 +3,12 @@ package com.digest.agent.scheduler;
 import com.digest.agent.domain.entity.McpServer;
 import com.digest.agent.domain.entity.Schedule;
 import com.digest.agent.domain.entity.User;
+import com.digest.agent.domain.exception.InvalidMcpServerException;
 import com.digest.agent.domain.exception.InvalidScheduleCronException;
+import com.digest.agent.domain.exception.InvalidScheduleException;
+import com.digest.agent.domain.exception.InvalidScheduleRequestException;
+import com.digest.agent.domain.exception.ScheduleNotFoundException;
+import com.digest.agent.domain.exception.SchedulerException;
 import com.digest.agent.domain.repository.McpServerRepository;
 import com.digest.agent.domain.repository.ScheduleRepository;
 import com.digest.agent.domain.repository.UserRepository;
@@ -89,12 +94,12 @@ class ScheduleServiceTests {
         when(mcpServerRepository.findByUserIdAndIdIn(1L, Set.of(10L, 99L)))
                 .thenReturn(List.of(McpServer.builder().id(10L).user(user).name("Jira").url("https://jira.local").build()));
 
-        assertThrows(IllegalArgumentException.class, () ->
+        assertThrows(InvalidScheduleRequestException.class, () ->
                 service.createSchedule(1L, "   ", "0 0 9 * * *", "Prompt", null));
-        assertThrows(IllegalArgumentException.class, () ->
+        assertThrows(InvalidScheduleRequestException.class, () ->
                 service.createSchedule(1L, "Title", "0 0 9 * * *", "", null));
 
-        IllegalArgumentException foreignServerError = assertThrows(IllegalArgumentException.class, () ->
+        InvalidMcpServerException foreignServerError = assertThrows(InvalidMcpServerException.class, () ->
                 service.createSchedule(1L, "Title", "0 0 9 * * *", "Prompt", List.of(10L, 99L)));
         assertTrue(foreignServerError.getMessage().contains("99"));
         verify(scheduleRepository, never()).save(any());
@@ -118,7 +123,7 @@ class ScheduleServiceTests {
         when(scheduleRepository.findByIdAndUserId(99L, 1L)).thenReturn(Optional.empty());
 
         assertEquals(schedule, service.getSchedule(1L, 7L));
-        IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> service.getSchedule(1L, 99L));
+        ScheduleNotFoundException error = assertThrows(ScheduleNotFoundException.class, () -> service.getSchedule(1L, 99L));
         assertTrue(error.getMessage().contains("99"));
     }
 
@@ -168,7 +173,7 @@ class ScheduleServiceTests {
     void deleteScheduleRejectsMissingSchedule() {
         when(scheduleRepository.findByIdAndUserId(99L, 1L)).thenReturn(Optional.empty());
 
-        assertThrows(IllegalArgumentException.class, () -> service.deleteSchedule(1L, 99L));
+        assertThrows(ScheduleNotFoundException.class, () -> service.deleteSchedule(1L, 99L));
         verify(scheduleRepository, never()).save(any());
     }
 
@@ -210,9 +215,27 @@ class ScheduleServiceTests {
     void updateScheduleRejectsMissingOrForeignSchedule() {
         when(scheduleRepository.findByIdAndUserId(99L, 1L)).thenReturn(Optional.empty());
 
-        assertThrows(IllegalArgumentException.class, () ->
+        assertThrows(ScheduleNotFoundException.class, () ->
                 service.updateSchedule(1L, 99L, "Title", null, null, null, null));
         verify(scheduleRepository, never()).save(any());
+    }
+
+    @Test
+    void nullIdentifiersAreRejectedWithRequestException() {
+        assertThrows(InvalidScheduleRequestException.class, () ->
+                service.createSchedule(null, "Title", "0 0 9 * * *", "Prompt", null));
+        assertThrows(InvalidScheduleRequestException.class, () -> service.listActiveSchedules(null));
+        assertThrows(InvalidScheduleRequestException.class, () -> service.listSchedules(null));
+        assertThrows(InvalidScheduleRequestException.class, () -> service.getSchedule(null, 1L));
+        assertThrows(InvalidScheduleRequestException.class, () -> service.getSchedule(1L, null));
+        assertThrows(InvalidScheduleRequestException.class, () -> service.deleteSchedule(null, 1L));
+        assertThrows(InvalidScheduleRequestException.class, () -> service.deleteSchedule(1L, null));
+        assertThrows(InvalidScheduleRequestException.class, () ->
+                service.updateSchedule(null, 1L, null, null, null, null, null));
+        assertThrows(InvalidScheduleRequestException.class, () ->
+                service.updateSchedule(1L, null, null, null, null, null, null));
+
+        verifyNoInteractions(scheduleRepository, userRepository, mcpServerRepository);
     }
 
     @Test
@@ -228,11 +251,20 @@ class ScheduleServiceTests {
                 .build();
         when(scheduleRepository.findByIdAndUserId(7L, 1L)).thenReturn(Optional.of(existing));
 
-        IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () ->
+        InvalidMcpServerException error = assertThrows(InvalidMcpServerException.class, () ->
                 service.updateSchedule(1L, 7L, null, null, null, null, List.of()));
 
         assertTrue(error.getMessage().contains("MCP-сервер"));
         verify(mcpServerRepository, never()).findByUserIdAndIdIn(any(), any());
         verify(scheduleRepository, never()).save(any());
+    }
+
+    @Test
+    void typedExceptionsBelongToSchedulerHierarchy() {
+        assertInstanceOf(SchedulerException.class, new InvalidScheduleRequestException("reason"));
+        assertInstanceOf(InvalidScheduleException.class, new ScheduleNotFoundException(1L));
+        assertInstanceOf(InvalidScheduleException.class, new InvalidMcpServerException("reason"));
+        assertInstanceOf(SchedulerException.class, new InvalidScheduleRequestException(1L, "reason"));
+        assertInstanceOf(SchedulerException.class, new InvalidMcpServerException(1L, "reason"));
     }
 }

@@ -6,6 +6,7 @@ import java.time.Instant;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
+import com.digest.agent.domain.exception.InvalidScheduleRequestException;
 import com.digest.agent.domain.exception.SchedulePollingException;
 import com.digest.agent.domain.repository.ScheduleRepository;
 import java.util.concurrent.ConcurrentHashMap;
@@ -37,7 +38,7 @@ public class SchedulerWorker {
 
     public boolean submit(Long scheduleId) {
         if (scheduleId == null) {
-            throw new ScheduleSubmissionException(null, new IllegalArgumentException("scheduleId is required"));
+            throw new ScheduleSubmissionException(null, new InvalidScheduleRequestException("schedule id is null"));
         }
         if (!pending.add(scheduleId)) {
             return true;

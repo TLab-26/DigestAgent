@@ -56,7 +56,7 @@ public class SchedulerTools {
         } catch (InvalidScheduleCronException exception) {
             return "Ошибка: некорректное cron-выражение '" + cronExpression
                     + "'. Используй 6-польный формат Spring cron (секунды минуты часы день месяц день_недели), например '0 0 9 * * *'.";
-        } catch (InvalidScheduleException | IllegalArgumentException exception) {
+        } catch (InvalidScheduleException exception) {
             return "Не удалось создать расписание: " + exception.getMessage();
         }
     }
@@ -106,7 +106,7 @@ public class SchedulerTools {
         ZoneId zoneId = resolveZoneId(toolContext);
         try {
             return "Расписание:\n" + formatSchedule(scheduleService.getSchedule(userId, scheduleId), zoneId);
-        } catch (InvalidScheduleException | IllegalArgumentException exception) {
+        } catch (InvalidScheduleException exception) {
             return "Не удалось получить расписание: " + exception.getMessage();
         }
     }
@@ -126,7 +126,7 @@ public class SchedulerTools {
             Schedule deleted = scheduleService.deleteSchedule(userId, scheduleId);
             return "Расписание удалено, новые запуски прекращены. История сводок сохранена:\n"
                     + formatSchedule(deleted, zoneId);
-        } catch (InvalidScheduleException | IllegalArgumentException exception) {
+        } catch (InvalidScheduleException exception) {
             return "Не удалось удалить расписание: " + exception.getMessage();
         }
     }
@@ -160,7 +160,7 @@ public class SchedulerTools {
         } catch (InvalidScheduleCronException exception) {
             return "Ошибка: некорректное cron-выражение '" + cronExpression
                     + "'. Используй 6-польный формат Spring cron (секунды минуты часы день месяц день_недели), например '0 0 9 * * *'.";
-        } catch (InvalidScheduleException | IllegalArgumentException exception) {
+        } catch (InvalidScheduleException exception) {
             return "Не удалось обновить расписание: " + exception.getMessage();
         }
     }

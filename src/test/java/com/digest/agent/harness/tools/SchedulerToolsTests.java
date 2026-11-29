@@ -3,6 +3,7 @@ package com.digest.agent.harness.tools;
 import com.digest.agent.domain.entity.McpServer;
 import com.digest.agent.domain.entity.Schedule;
 import com.digest.agent.domain.exception.InvalidScheduleCronException;
+import com.digest.agent.domain.exception.ScheduleNotFoundException;
 import com.digest.agent.scheduler.ScheduleService;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.model.ToolContext;
@@ -130,7 +131,7 @@ class SchedulerToolsTests {
         assertTrue(ok.contains("на паузе"));
 
         when(scheduleService.updateSchedule(1L, 99L, "X", null, null, null, null))
-                .thenThrow(new IllegalArgumentException("Расписание не найдено: 99"));
+                .thenThrow(new ScheduleNotFoundException(99L));
 
         String notFound = tools.updateSchedule(99L, "X", null, null, null, null, context(1L, "Europe/Moscow"));
         assertTrue(notFound.contains("Не удалось обновить расписание"));
@@ -174,7 +175,7 @@ class SchedulerToolsTests {
         assertTrue(found.contains("Собери обновления по задачам"));
 
         when(scheduleService.getSchedule(1L, 99L))
-                .thenThrow(new IllegalArgumentException("Расписание не найдено: 99"));
+                .thenThrow(new ScheduleNotFoundException(99L));
         String missing = tools.getSchedule(99L, context(1L, "Europe/Moscow"));
         assertTrue(missing.contains("Не удалось получить расписание"));
         assertTrue(missing.contains("99"));
@@ -197,7 +198,7 @@ class SchedulerToolsTests {
         assertTrue(success.contains("на паузе"));
 
         when(scheduleService.deleteSchedule(1L, 99L))
-                .thenThrow(new IllegalArgumentException("Расписание не найдено: 99"));
+                .thenThrow(new ScheduleNotFoundException(99L));
         String missing = tools.deleteSchedule(99L, context(1L, "Europe/Moscow"));
         assertTrue(missing.contains("Не удалось удалить расписание"));
         assertTrue(missing.contains("99"));
