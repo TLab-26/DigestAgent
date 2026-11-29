@@ -3,8 +3,9 @@ package com.digest.agent.embedding;
 import com.digest.agent.domain.entity.DigestChunk;
 import com.digest.agent.domain.exception.EmbeddingOperationException;
 import com.digest.agent.domain.repository.DigestChunkRepository;
-import com.digest.agent.service.DigestService;
-import com.fasterxml.jackson.annotation.JsonInclude;
+import com.digest.agent.embedding.HistoryResponse.Match;
+import com.digest.agent.embedding.HistoryResponse.Result;
+import com.digest.agent.embedding.HistoryResponse.Status;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.TransientDataAccessException;
@@ -32,11 +33,11 @@ public class DigestHistoryService {
             var result = chunkRepository.search(userId, startOfDay(from, zone), startOfDay(until, zone),
                     vector);
             List<Match> matches = result.matches().stream()
-                    .map(match -> new Match(match.digestId(), DigestService.DIGEST_PATH + "/" + match.digestId(),
+                    .map(match -> new Match(match.digestId(),
                             match.title(), match.createdAt(), match.chunkIndex(), match.text(), match.score(),
                             match.scheduleId(), match.scheduleTitle()))
                     .toList();
-            return new Result(result.partial() ? "partial" : "ok", from, until, matches,
+            return new Result(result.partial() ? Status.PARTIAL : Status.OK, from, until, matches,
                     result.partial() ? PARTIAL_MESSAGE : null);
         } catch (DataAccessException exception) {
             throw new EmbeddingOperationException(EmbeddingOperationException.Code.STORAGE_ERROR, "STORAGE_ERROR",
@@ -51,11 +52,4 @@ public class DigestHistoryService {
     private Instant startOfDay(LocalDate date, ZoneId zone) {
         return date == null ? null : date.atStartOfDay(zone).toInstant();
     }
-
-    public record Result(String status, LocalDate from, LocalDate until, List<Match> matches,
-                         @JsonInclude(JsonInclude.Include.NON_NULL) String message) {}
-
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Match(Long digestId, String digestPath, String title, Instant createdAt, int chunkIndex,
-                        String text, double score, Long scheduleId, String scheduleTitle) {}
 }

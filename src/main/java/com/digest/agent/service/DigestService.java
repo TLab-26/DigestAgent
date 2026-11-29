@@ -21,8 +21,6 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class DigestService {
 
-    public static final String DIGEST_PATH = "/digests";
-
     private final DigestRepository digestRepository;
     private final DigestChunkRepository chunkRepository;
     private final DigestIndexWorker indexWorker;

@@ -6,8 +6,10 @@ import com.digest.agent.domain.exception.EmbeddingOperationException;
 import com.digest.agent.domain.repository.McpServerRepository;
 import com.digest.agent.domain.repository.UserRepository;
 import com.digest.agent.embedding.DigestHistoryService;
+import com.digest.agent.embedding.HistoryResponse.ErrorDetail;
+import com.digest.agent.embedding.HistoryResponse.SearchError;
+import com.digest.agent.embedding.HistoryResponse;
 import com.digest.agent.mcp.McpRegistrationService;
-import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
@@ -52,7 +54,7 @@ public class DigestAgentTools {
             При partial объясни, что часть сводок пока недоступна. При ok с пустым matches сообщи,
             что подходящих сведений нет. При error сообщи о сбое.
             """)
-    public Object searchDigestHistory(
+    public HistoryResponse searchDigestHistory(
             @ToolParam(description = "Текст вопроса пользователя по истории сводок") String query,
             @ToolParam(required = false, description = "Начало периода YYYY-MM-DD включительно") String from,
             @ToolParam(required = false, description = "Конец периода YYYY-MM-DD исключительно") String until,
@@ -97,7 +99,7 @@ public class DigestAgentTools {
                         ? "Модель векторизации временно недоступна. Попробуйте позже."
                         : "Модель векторизации недоступна.";
             };
-            return new SearchError("error", exception.getCode().name(), message, exception.isRetryable(), null);
+            return new SearchError(exception.getCode().name(), message, exception.isRetryable(), null);
         }
     }
 
@@ -163,16 +165,11 @@ public class DigestAgentTools {
     }
 
     private SearchError noContext() {
-        return new SearchError("error", "NO_CONTEXT", "Не удалось получить данные текущей сессии.", false, null);
+        return new SearchError("NO_CONTEXT", "Не удалось получить данные текущей сессии.", false, null);
     }
 
     private SearchError invalidInput(String field, String message) {
-        return new SearchError("error", "INVALID_INPUT", "Проверьте аргументы вызова.", false,
+        return new SearchError("INVALID_INPUT", "Проверьте аргументы вызова.", false,
                 List.of(new ErrorDetail(field, message)));
     }
-
-    public record SearchError(String status, String code, String message, boolean retryable,
-                              @JsonInclude(JsonInclude.Include.NON_NULL) List<ErrorDetail> details) {}
-
-    public record ErrorDetail(String field, String message) {}
 }

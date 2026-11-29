@@ -7,6 +7,7 @@ import com.digest.agent.domain.exception.EmbeddingOperationException;
 import com.digest.agent.domain.repository.McpServerRepository;
 import com.digest.agent.domain.repository.UserRepository;
 import com.digest.agent.embedding.DigestHistoryService;
+import com.digest.agent.embedding.HistoryResponse;
 import com.digest.agent.mcp.McpRegistrationService;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.model.ToolContext;
@@ -183,7 +184,7 @@ class DigestAgentToolsTests {
         when(historyService.isValidQuery("релиз")).thenReturn(true);
         var from = LocalDate.of(2026, 11, 24);
         var until = from.plusDays(1);
-        var result = new DigestHistoryService.Result("ok", from, until, List.of(), null);
+        var result = new HistoryResponse.Result(HistoryResponse.Status.OK, from, until, List.of(), null);
         when(historyService.search(21L, ZoneId.of("Europe/Samara"), "релиз", from, until)).thenReturn(result);
         assertSame(result, tools.searchDigestHistory("релиз", "2026-11-24", "2026-11-25", historyContext));
     }
@@ -217,13 +218,13 @@ class DigestAgentToolsTests {
                     .when(historyService).search(21L, ZoneId.of("Europe/Samara"), "релиз", null, null);
             var error = error(tools.searchDigestHistory("релиз", null, null, historyContext));
             assertEquals(code.name(), error.code());
-            assertEquals("error", error.status());
+            assertEquals(HistoryResponse.Status.ERROR, error.status());
             assertTrue(error.retryable());
             assertFalse(error.message().contains("provider"));
         }
     }
 
-    private DigestAgentTools.SearchError error(Object response) {
-        return assertInstanceOf(DigestAgentTools.SearchError.class, response);
+    private HistoryResponse.SearchError error(Object response) {
+        return assertInstanceOf(HistoryResponse.SearchError.class, response);
     }
 }
