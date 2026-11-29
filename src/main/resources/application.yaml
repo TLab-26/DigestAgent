@@ -38,7 +38,7 @@ spring:
 # Флаг для консольного чата (ConsoleChatRunner)
 console:
   chat:
-    enabled: true
+    enabled: ${CONSOLE_CHAT_ENABLED:false}
 
 server:
   address: ${SERVER_ADDRESS:127.0.0.1}

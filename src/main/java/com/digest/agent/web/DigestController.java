@@ -22,9 +22,10 @@ public class DigestController {
     private final DigestService digestService;
     private final UserService userService;
 
-    @GetMapping(value = DigestService.DIGEST_PATH + "/{digestId}", produces = MediaType.TEXT_HTML_VALUE)
+    @GetMapping(value = DigestRoutes.ROOT + "/{digestId}", produces = MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<String> getDigest(@PathVariable("digestId") Long digestId) {
-        return digestService.find(digestId, userService.getDefaultUser().getId())
+        return userService.findDefaultUser()
+                .flatMap(user -> digestService.find(digestId, user.getId()))
                 .map(digest -> ResponseEntity.ok().contentType(HTML_UTF8).body(page(digest)))
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }

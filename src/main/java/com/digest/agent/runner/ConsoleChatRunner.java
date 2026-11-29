@@ -4,13 +4,13 @@ import com.digest.agent.domain.entity.ChatMessage;
 import com.digest.agent.domain.entity.ChatSession;
 import com.digest.agent.domain.enums.MessageRole;
 import com.digest.agent.service.ChatService;
-import com.digest.agent.service.DigestService;
+import com.digest.agent.web.DigestRoutes;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.stereotype.Component;
 import org.springframework.core.env.Environment;
+import org.springframework.stereotype.Component;
 
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-@ConditionalOnProperty(name = "console.chat.enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(name = "console.chat.enabled", havingValue = "true")
 public class ConsoleChatRunner implements CommandLineRunner {
 
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter
@@ -30,7 +30,7 @@ public class ConsoleChatRunner implements CommandLineRunner {
             .withZone(ZoneId.systemDefault());
 
     private static final Pattern DIGEST_LINK = Pattern.compile(
-            "\\[([^\\]\\n]*)\\]\\((" + Pattern.quote(DigestService.DIGEST_PATH) + "/[0-9]+)\\)");
+            "\\[([^\\]\\n]*)\\]\\((" + Pattern.quote(DigestRoutes.ROOT) + "/[0-9]+)\\)");
 
     private final ChatService chatService;
     private final Environment environment;
@@ -48,7 +48,10 @@ public class ConsoleChatRunner implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        Scanner scanner = new Scanner(System.in);
+        runConsole(new Scanner(System.in));
+    }
+
+    void runConsole(Scanner scanner) {
         System.out.println("--------------------------------------------");
         System.out.println("|               Digest Agent               |");
         System.out.println("--------------------------------------------");
@@ -63,7 +66,6 @@ public class ConsoleChatRunner implements CommandLineRunner {
             }
         }
         System.out.println("\nВыход совершен");
-        System.exit(0);
     }
 
     private ChatSession showSessionsMenu(Scanner scanner) {
@@ -75,6 +77,9 @@ public class ConsoleChatRunner implements CommandLineRunner {
             System.out.println("0. Выход");
             System.out.print("Выбор: ");
 
+            if (!scanner.hasNextLine()) {
+                return null;
+            }
             String choice = scanner.nextLine().trim();
             switch (choice) {
                 case "1" -> {
@@ -102,6 +107,9 @@ public class ConsoleChatRunner implements CommandLineRunner {
                     i + 1, s.getId(), s.getTitle(), DATE_FMT.format(s.getUpdatedAt()));
         }
         System.out.print("Номер сессии (0 — назад): ");
+        if (!scanner.hasNextLine()) {
+            return null;
+        }
         String line = scanner.nextLine().trim();
         try {
             int idx = Integer.parseInt(line);
@@ -119,6 +127,9 @@ public class ConsoleChatRunner implements CommandLineRunner {
 
     private ChatSession createSession(Scanner scanner) {
         System.out.print("Название сессии (Enter — «Новый диалог»): ");
+        if (!scanner.hasNextLine()) {
+            return null;
+        }
         String title = scanner.nextLine().trim();
         ChatSession session = chatService.createSession(title);
         System.out.printf("Создана сессия #%d: %s%n", session.getId(), session.getTitle());
@@ -133,6 +144,9 @@ public class ConsoleChatRunner implements CommandLineRunner {
 
         while (true) {
             System.out.print("\nВы: ");
+            if (!scanner.hasNextLine()) {
+                return;
+            }
             String input = scanner.nextLine().trim();
             if (input.isEmpty()) continue;
 
