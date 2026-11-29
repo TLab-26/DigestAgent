@@ -1,11 +1,14 @@
 package com.digest.agent.embedding;
 
-import com.digest.agent.domain.exception.EmbeddingOperationException;
 import com.digest.agent.domain.exception.EmbeddingOperationException.Code;
+import com.digest.agent.domain.exception.EmbeddingOperationException;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.dao.DataAccessResourceFailureException;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
@@ -209,6 +212,27 @@ class OpenRouterEmbeddingClientTests {
         assertTrue(assertThrows(EmbeddingOperationException.class, () -> client.embed(List.of("passage: другой текст")))
                 .isConfigurationFailure());
         verify(state).blockKey(anyString());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {402, 404})
+    void providerConfigurationFailurePausesAllIndexing(int status) {
+        replies.add(new Reply(status, "{}", null));
+        var error = assertThrows(EmbeddingOperationException.class, () -> client.embed(List.of("passage: текст")));
+        assertTrue(error.isConfigurationFailure());
+        assertFalse(error.isRetryable());
+        verify(state).pause(anyString(), any());
+        assertEquals(1, bodies.size());
+    }
+
+    @Test
+    void keepsHttpReasonWhenPersistingTheBlockFails() {
+        var storage = new DataAccessResourceFailureException("test");
+        doThrow(storage).when(state).blockKey(anyString());
+        replies.add(new Reply(401, "{}", null));
+        var error = assertThrows(EmbeddingOperationException.class, () -> client.embed(List.of("query: текст")));
+        assertEquals("HTTP_401", error.getReason());
+        assertArrayEquals(new Throwable[]{storage}, error.getSuppressed());
     }
 
     @Test

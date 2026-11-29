@@ -18,7 +18,7 @@ public class EmbeddingOperationException extends RuntimeException {
 
     public EmbeddingOperationException(Code code, String reason, boolean retryable,
                                        boolean configurationFailure, Throwable cause) {
-        super(code.name(), cause);
+        super(code.name() + ": " + reason, cause);
         this.code = code;
         this.reason = reason;
         this.retryable = retryable;

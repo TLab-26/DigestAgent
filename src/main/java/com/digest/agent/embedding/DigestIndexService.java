@@ -35,6 +35,9 @@ public class DigestIndexService {
         this.transactions = transactions;
         this.embeddingClient = embeddingClient;
         this.embeddingText = embeddingText;
+        if (pollDelayMs <= 0) {
+            throw new IllegalArgumentException("Интервал индексации должен быть положительным");
+        }
         this.pollDelayMs = pollDelayMs;
     }
 
@@ -59,7 +62,11 @@ public class DigestIndexService {
             }
         } catch (EmbeddingOperationException exception) {
             if (!exception.isConfigurationFailure()) {
-                recordFailure(snapshot, exception);
+                try {
+                    recordFailure(snapshot, exception);
+                } catch (RuntimeException storageFailure) {
+                    exception.addSuppressed(storageFailure);
+                }
             }
             throw exception;
         }

@@ -1,16 +1,16 @@
 package com.digest.agent.embedding;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-import com.digest.agent.domain.exception.EmbeddingOperationException;
 import com.digest.agent.domain.exception.EmbeddingOperationException.Code;
+import com.digest.agent.domain.exception.EmbeddingOperationException;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-import javax.net.ssl.SSLException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -30,6 +30,7 @@ import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import javax.net.ssl.SSLException;
 
 @Slf4j
 @Component
@@ -44,6 +45,9 @@ public class OpenRouterEmbeddingClient {
     private static final Duration DEFAULT_PAUSE = Duration.ofSeconds(60);
     private static final Set<String> BUDGET_LIMITS = Set.of(
             "openrouter_guardrail_budget", "openrouter_workspace_budget", "openrouter_key_limit");
+
+    private static final Duration CONFIGURATION_PAUSE = Duration.ofMinutes(15);
+    private String lastUnavailableReason;
 
     private final JsonMapper jsonMapper;
     private final EmbeddingProviderState providerState;
@@ -71,11 +75,19 @@ public class OpenRouterEmbeddingClient {
         this.configId = hash(uri + "\n" + model + "\n" + apiKey);
     }
 
-    public boolean isAvailable() {
+    public synchronized boolean isAvailable() {
         try {
             checkAvailable();
+            if (lastUnavailableReason != null) {
+                log.info("Запросы Embedding снова разрешены");
+                lastUnavailableReason = null;
+            }
             return true;
         } catch (EmbeddingOperationException exception) {
+            if (!exception.getReason().equals(lastUnavailableReason)) {
+                lastUnavailableReason = exception.getReason();
+                log.warn("Запросы Embedding приостановлены: {}", lastUnavailableReason);
+            }
             return false;
         }
     }
@@ -134,7 +146,7 @@ public class OpenRouterEmbeddingClient {
         } catch (ExecutionException exception) {
             Throwable cause = exception.getCause();
             if (cause instanceof SSLException) {
-                throw unavailable("TLS_ERROR", false, false, cause);
+                throw pause("TLS_ERROR", Instant.now().plus(CONFIGURATION_PAUSE), false, cause);
             }
             throw unavailable("CONNECTION", true, false, cause);
         } catch (InterruptedException exception) {
@@ -154,29 +166,43 @@ public class OpenRouterEmbeddingClient {
         int status = response.statusCode();
         String reason = "HTTP_" + status;
         if (status == 401) {
-            providerState.blockKey(configId);
-            return unavailable(reason, false, true, null);
+            return persistRestriction(unavailable(reason, false, true, null), () -> providerState.blockKey(configId));
         }
         Instant now = Instant.now();
         Instant retryAfter = parseRetryAfter(response.headers().firstValue("Retry-After").orElse(""), now);
         JsonNode metadata = status == 402 || status == 403 ? errorMetadata(response.body()) : null;
         String limitSource = metadata == null ? "" : metadata.path("limit_source").asString("");
         if (status == 429 || (status == 402 && "openrouter_in_flight_budget".equals(limitSource))) {
-            providerState.pause(configId, retryAfter == null ? now.plus(DEFAULT_PAUSE) : retryAfter);
-            return unavailable(reason, true, true, null);
+            return pause(reason, retryAfter == null ? now.plus(DEFAULT_PAUSE) : retryAfter, true, null);
+        }
+        if (status == 402 || status == 404) {
+            return pause(reason, retryAfter == null ? now.plus(CONFIGURATION_PAUSE) : retryAfter, false, null);
         }
         if (status == 403 && BUDGET_LIMITS.contains(limitSource)) {
             Instant reset = parseInstant(metadata.path("resets_at").asString(""));
             if (reset != null && reset.isAfter(now)) {
-                providerState.pause(configId, reset);
-                return unavailable(reason, true, true, null);
+                return pause(reason, reset, true, null);
             }
         }
         if (status >= 500 && status < 600 && retryAfter != null) {
-            providerState.pause(configId, retryAfter);
-            return unavailable(reason, true, true, null);
+            return pause(reason, retryAfter, true, null);
         }
         return unavailable(reason, status == 408 || status >= 500 && status < 600, false, null);
+    }
+
+    private EmbeddingOperationException pause(String reason, Instant until, boolean retryable, Throwable cause) {
+        return persistRestriction(unavailable(reason, retryable, true, cause), () -> providerState.pause(configId, until));
+    }
+
+    private EmbeddingOperationException persistRestriction(EmbeddingOperationException failure, Runnable write) {
+        try {
+            write.run();
+        } catch (DataAccessException storageFailure) {
+            failure.addSuppressed(storageFailure);
+            log.error("Не удалось сохранить ограничение Embedding {}: {}", failure.getReason(),
+                    storageFailure.getClass().getSimpleName());
+        }
+        return failure;
     }
 
     private JsonNode errorMetadata(String body) {
