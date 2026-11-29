@@ -19,6 +19,8 @@
     - [Функциональное моделирование и IDEF0](guides/idef0.md)
     - [Диаграммы потоков данных (ДПД)](guides/data-flow-diagrams.md)
   - [Оформление коммитов](guides/commits.md)
+- Данные
+  - [Мок-данные источников](mock-data/README.md)
 - Проект
   - [Исходное задание](project/overall-task.md)
   - [Вопросы заказчику](project/open-questions.md)
