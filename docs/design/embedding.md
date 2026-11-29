@@ -212,10 +212,6 @@ Embedding индексирует сохранённые сводки и ищет
 
 При другом ID клиент завершает вызов до отправки запроса с `EMBEDDING_UNAVAILABLE` и `retryable=false`.
 
-Для автономной сборки укажите Gradle локальный файл токенизатора: `./gradlew --offline -PembeddingTokenizerFile=/path/to/tokenizer.json bootJar`. Зависимости Gradle должны быть в кеше. Сборка проверяет SHA-256 токенизатора.
-
-JAR по умолчанию запускает веб-сервер. Чтобы открыть также консольный чат, задайте `CONSOLE_CHAT_ENABLED=true`. В Docker Compose консоль включена для интерактивного демо. Закрытие стандартного ввода завершает консоль, веб-сервер продолжает работу.
-
 ### `POST /embeddings`
 
 Получить векторы для фрагментов сводки или поискового вопроса. URL по умолчанию `https://openrouter.ai/api/v1/embeddings`. Клиент добавляет `/embeddings` к `OPENAI_BASE_URL`. [API OpenRouter](https://openrouter.ai/docs/api/api-reference/embeddings/submit-an-embedding-request).
