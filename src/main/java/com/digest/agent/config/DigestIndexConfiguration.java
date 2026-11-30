@@ -1,5 +1,6 @@
 package com.digest.agent.config;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
@@ -8,11 +9,18 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 public class DigestIndexConfiguration {
 
     @Bean
-    public ThreadPoolTaskExecutor digestIndexExecutor() {
+    public ThreadPoolTaskExecutor digestIndexExecutor(
+            @Value("${digest.embedding.index-pool.core-size}") int coreSize,
+            @Value("${digest.embedding.index-pool.max-size}") int maxSize,
+            @Value("${digest.embedding.index-pool.queue-capacity}") int queueCapacity) {
+        if (coreSize < 1 || maxSize < coreSize || queueCapacity < 0) {
+            throw new IllegalArgumentException("Некорректные размеры пула индексации: core=" + coreSize
+                    + ", max=" + maxSize + ", queue=" + queueCapacity);
+        }
         var executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(1);
-        executor.setMaxPoolSize(1);
-        executor.setQueueCapacity(20);
+        executor.setCorePoolSize(coreSize);
+        executor.setMaxPoolSize(maxSize);
+        executor.setQueueCapacity(queueCapacity);
         executor.setThreadNamePrefix("digest-index-");
         executor.setAwaitTerminationSeconds(30);
         return executor;
