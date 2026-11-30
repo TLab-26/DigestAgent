@@ -29,6 +29,7 @@
   - Встречи
     - [21.10.2026](project/meetings/2026-10-21/summary.md)
     - [26.10.2026](project/meetings/2026-10-26/summary.md)
+    - [28.11.2026 · Мерж к бетке](project/meetings/2026-11-28/summary.md)
   - Архив
     - [Обзор архитектуры](project/archive/architecture.md)
     - [План проекта, роли и процесс команды](project/archive/project_plan.md)
