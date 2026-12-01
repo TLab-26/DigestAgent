@@ -2,6 +2,7 @@ package com.digest.agent.harness.tools;
 
 import com.digest.agent.domain.entity.McpServer;
 import com.digest.agent.domain.entity.Schedule;
+import com.digest.agent.domain.exception.InvalidMcpServerException;
 import com.digest.agent.domain.exception.InvalidScheduleCronException;
 import com.digest.agent.domain.exception.ScheduleNotFoundException;
 import com.digest.agent.domain.exception.InvalidScheduleException;
@@ -218,19 +219,19 @@ class SchedulerToolsTests {
     }
 
     @Test
-    void createScheduleReturnsReadableErrorOnInvalidScheduleOrIllegalArgument() {
+    void createScheduleReturnsReadableErrorOnInvalidTimezoneOrMcpServer() {
         when(scheduleService.createSchedule(1L, "T1", "0 0 9 * * *", "P", null))
                 .thenThrow(new InvalidScheduleTimezoneException(null, "invalid timezone"));
         when(scheduleService.createSchedule(1L, "T2", "0 0 9 * * *", "P", List.of(99L)))
-                .thenThrow(new IllegalArgumentException("MCP-сервер не найден: 99"));
+                .thenThrow(new InvalidMcpServerException("MCP-серверы не найдены или не принадлежат пользователю: [99]"));
 
         String tzError = tools.createSchedule("T1", "0 0 9 * * *", "P", null, context(1L, "Europe/Moscow"));
-        String argError = tools.createSchedule("T2", "0 0 9 * * *", "P", List.of(99L), context(1L, "Europe/Moscow"));
+        String mcpError = tools.createSchedule("T2", "0 0 9 * * *", "P", List.of(99L), context(1L, "Europe/Moscow"));
 
         assertTrue(tzError.contains("Не удалось создать расписание:"));
         assertTrue(tzError.contains("invalid timezone"));
-        assertTrue(argError.contains("Не удалось создать расписание:"));
-        assertTrue(argError.contains("99"));
+        assertTrue(mcpError.contains("Не удалось создать расписание:"));
+        assertTrue(mcpError.contains("MCP-серверы не найдены или не принадлежат пользователю: [99]"));
     }
 
     @Test
