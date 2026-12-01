@@ -163,6 +163,9 @@ class AgentHarnessServiceTests {
                 "search_digest_history",
                 "create_schedule",
                 "list_active_schedules",
+                "list_schedules",
+                "get_schedule",
+                "delete_schedule",
                 "update_schedule"
         ), toolNames);
         assertEquals(1L, options.getToolContext().get(DigestAgentTools.CTX_USER_ID));
@@ -230,7 +233,7 @@ class AgentHarnessServiceTests {
         ToolCallingChatOptions options = assertInstanceOf(ToolCallingChatOptions.class, promptCaptor.getValue().getOptions());
         assertEquals("test-model", options.getModel());
         assertEquals(0.3, options.getTemperature());
-        assertEquals(7, options.getToolCallbacks().size());
+        assertEquals(10, options.getToolCallbacks().size());
         assertEquals(1L, options.getToolContext().get(DigestAgentTools.CTX_USER_ID));
     }
 

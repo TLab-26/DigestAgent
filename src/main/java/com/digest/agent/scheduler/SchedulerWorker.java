@@ -1,5 +1,6 @@
 package com.digest.agent.scheduler;
 
+import com.digest.agent.domain.exception.InvalidScheduleRequestException;
 import com.digest.agent.domain.exception.ScheduleExecutionException;
 import com.digest.agent.domain.exception.SchedulePollingException;
 import com.digest.agent.domain.exception.ScheduleSubmissionException;
@@ -38,7 +39,7 @@ public class SchedulerWorker {
 
     public boolean submit(Long scheduleId) {
         if (scheduleId == null) {
-            throw new ScheduleSubmissionException(null, new IllegalArgumentException("scheduleId is required"));
+            throw new ScheduleSubmissionException(null, new InvalidScheduleRequestException("schedule id is null"));
         }
         if (!pending.add(scheduleId)) {
             return true;

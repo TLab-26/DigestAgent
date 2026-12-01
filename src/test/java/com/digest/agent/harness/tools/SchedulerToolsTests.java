@@ -2,7 +2,9 @@ package com.digest.agent.harness.tools;
 
 import com.digest.agent.domain.entity.McpServer;
 import com.digest.agent.domain.entity.Schedule;
+import com.digest.agent.domain.exception.InvalidMcpServerException;
 import com.digest.agent.domain.exception.InvalidScheduleCronException;
+import com.digest.agent.domain.exception.ScheduleNotFoundException;
 import com.digest.agent.domain.exception.InvalidScheduleException;
 import com.digest.agent.domain.exception.InvalidScheduleTimezoneException;
 import com.digest.agent.scheduler.ScheduleService;
@@ -44,7 +46,10 @@ class SchedulerToolsTests {
                 .map(cb -> cb.getToolDefinition().name())
                 .collect(Collectors.toSet());
 
-        assertEquals(Set.of("create_schedule", "list_active_schedules", "update_schedule"), names);
+        assertEquals(Set.of(
+                "create_schedule", "list_active_schedules", "list_schedules",
+                "get_schedule", "update_schedule", "delete_schedule"
+        ), names);
     }
 
     @Test
@@ -129,7 +134,7 @@ class SchedulerToolsTests {
         assertTrue(ok.contains("на паузе"));
 
         when(scheduleService.updateSchedule(1L, 99L, "X", null, null, null, null))
-                .thenThrow(new IllegalArgumentException("Расписание не найдено: 99"));
+                .thenThrow(new ScheduleNotFoundException(99L));
 
         String notFound = tools.updateSchedule(99L, "X", null, null, null, null, context(1L, "Europe/Moscow"));
         assertTrue(notFound.contains("Не удалось обновить расписание"));
@@ -137,27 +142,96 @@ class SchedulerToolsTests {
     }
 
     @Test
+    void listSchedulesFormatsPausedSchedulesToo() {
+        Schedule paused = Schedule.builder()
+                .id(8L)
+                .title("Вечерняя сводка")
+                .cronExpression("0 0 18 * * MON-FRI")
+                .promptTemplate("Собери итоги дня")
+                .isActive(false)
+                .nextRunAt(Instant.parse("2026-11-21T15:00:00Z"))
+                .build();
+        when(scheduleService.listSchedules(1L)).thenReturn(List.of(paused));
+
+        String response = tools.listSchedules(context(1L, "Europe/Moscow"));
+
+        assertTrue(response.contains("Все расписания"));
+        assertTrue(response.contains("id=8"));
+        assertTrue(response.contains("на паузе"));
+        assertTrue(response.contains("2026-11-21 18:00"));
+    }
+
+    @Test
+    void getScheduleFormatsFoundScheduleAndReportsMissing() {
+        Schedule schedule = Schedule.builder()
+                .id(12L)
+                .title("Утренний дайджест")
+                .cronExpression("0 0 9 * * *")
+                .promptTemplate("Собери обновления по задачам")
+                .isActive(true)
+                .nextRunAt(Instant.parse("2026-11-21T05:00:00Z"))
+                .build();
+        when(scheduleService.getSchedule(1L, 12L)).thenReturn(schedule);
+
+        String found = tools.getSchedule(12L, context(1L, "Europe/Moscow"));
+        assertTrue(found.contains("id=12"));
+        assertTrue(found.contains("Собери обновления по задачам"));
+
+        when(scheduleService.getSchedule(1L, 99L))
+                .thenThrow(new ScheduleNotFoundException(99L));
+        String missing = tools.getSchedule(99L, context(1L, "Europe/Moscow"));
+        assertTrue(missing.contains("Не удалось получить расписание"));
+        assertTrue(missing.contains("99"));
+    }
+
+    @Test
+    void deleteScheduleReportsSuccessAndHandlesMissing() {
+        Schedule deleted = Schedule.builder()
+                .id(7L)
+                .title("Удалённый дайджест")
+                .cronExpression("0 0 9 * * *")
+                .promptTemplate("Старый промпт")
+                .isActive(false)
+                .build();
+        when(scheduleService.deleteSchedule(1L, 7L)).thenReturn(deleted);
+
+        String success = tools.deleteSchedule(7L, context(1L, "Europe/Moscow"));
+        assertTrue(success.contains("Расписание удалено"));
+        assertTrue(success.contains("История сводок сохранена"));
+        assertTrue(success.contains("на паузе"));
+
+        when(scheduleService.deleteSchedule(1L, 99L))
+                .thenThrow(new ScheduleNotFoundException(99L));
+        String missing = tools.deleteSchedule(99L, context(1L, "Europe/Moscow"));
+        assertTrue(missing.contains("Не удалось удалить расписание"));
+        assertTrue(missing.contains("99"));
+    }
+
+    @Test
     void missingUserIdInToolContextThrowsIllegalStateException() {
         ToolContext emptyContext = new ToolContext(Map.of());
 
         assertThrows(IllegalStateException.class, () -> tools.listActiveSchedules(emptyContext));
+        assertThrows(IllegalStateException.class, () -> tools.listSchedules(emptyContext));
+        assertThrows(IllegalStateException.class, () -> tools.getSchedule(1L, emptyContext));
+        assertThrows(IllegalStateException.class, () -> tools.deleteSchedule(1L, emptyContext));
         assertThrows(IllegalStateException.class, () -> tools.createSchedule("T", "0 0 9 * * *", "P", null, null));
     }
 
     @Test
-    void createScheduleReturnsReadableErrorOnInvalidScheduleOrIllegalArgument() {
+    void createScheduleReturnsReadableErrorOnInvalidTimezoneOrMcpServer() {
         when(scheduleService.createSchedule(1L, "T1", "0 0 9 * * *", "P", null))
                 .thenThrow(new InvalidScheduleTimezoneException(null, "invalid timezone"));
         when(scheduleService.createSchedule(1L, "T2", "0 0 9 * * *", "P", List.of(99L)))
-                .thenThrow(new IllegalArgumentException("MCP-сервер не найден: 99"));
+                .thenThrow(new InvalidMcpServerException("MCP-серверы не найдены или не принадлежат пользователю: [99]"));
 
         String tzError = tools.createSchedule("T1", "0 0 9 * * *", "P", null, context(1L, "Europe/Moscow"));
-        String argError = tools.createSchedule("T2", "0 0 9 * * *", "P", List.of(99L), context(1L, "Europe/Moscow"));
+        String mcpError = tools.createSchedule("T2", "0 0 9 * * *", "P", List.of(99L), context(1L, "Europe/Moscow"));
 
         assertTrue(tzError.contains("Не удалось создать расписание:"));
         assertTrue(tzError.contains("invalid timezone"));
-        assertTrue(argError.contains("Не удалось создать расписание:"));
-        assertTrue(argError.contains("99"));
+        assertTrue(mcpError.contains("Не удалось создать расписание:"));
+        assertTrue(mcpError.contains("MCP-серверы не найдены или не принадлежат пользователю: [99]"));
     }
 
     @Test

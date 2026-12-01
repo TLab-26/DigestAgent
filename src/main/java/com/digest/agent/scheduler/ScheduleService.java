@@ -3,7 +3,10 @@ package com.digest.agent.scheduler;
 import com.digest.agent.domain.entity.McpServer;
 import com.digest.agent.domain.entity.Schedule;
 import com.digest.agent.domain.entity.User;
+import com.digest.agent.domain.exception.InvalidMcpServerException;
 import com.digest.agent.domain.exception.InvalidScheduleCronException;
+import com.digest.agent.domain.exception.InvalidScheduleRequestException;
+import com.digest.agent.domain.exception.ScheduleNotFoundException;
 import com.digest.agent.domain.repository.McpServerRepository;
 import com.digest.agent.domain.repository.ScheduleRepository;
 import com.digest.agent.domain.repository.UserRepository;
@@ -36,15 +39,13 @@ public class ScheduleService {
             String promptTemplate,
             Collection<Long> mcpServerIds
     ) {
-        if (userId == null) {
-            throw new IllegalArgumentException("Идентификатор пользователя не может быть пустым");
-        }
+        requireUserId(userId);
         String normalizedTitle = requireNonBlank(title, "Название расписания не может быть пустым");
         String normalizedCron = requireNonBlank(cronExpression, "Cron-выражение не может быть пустым");
         String normalizedPrompt = requireNonBlank(promptTemplate, "Шаблон промпта не может быть пустым");
 
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден: " + userId));
+                .orElseThrow(() -> new InvalidScheduleRequestException("Пользователь не найден: " + userId));
 
         Set<McpServer> mcpServers = resolveMcpServers(userId, mcpServerIds);
 
@@ -68,10 +69,35 @@ public class ScheduleService {
 
     @Transactional(readOnly = true)
     public List<Schedule> listActiveSchedules(Long userId) {
-        if (userId == null) {
-            throw new IllegalArgumentException("Идентификатор пользователя не может быть пустым");
+        requireUserId(userId);
+        return scheduleRepository.findByUserIdAndActiveTrueOrderByNextRunAtAscIdAsc(userId);
+    }
+
+    @Transactional(readOnly = true)
+    public Schedule getSchedule(Long userId, Long scheduleId) {
+        requireUserId(userId);
+        requireScheduleId(scheduleId);
+        return scheduleRepository.findByIdAndUserId(scheduleId, userId)
+                .orElseThrow(() -> new ScheduleNotFoundException(scheduleId));
+    }
+
+    @Transactional(readOnly = true)
+    public List<Schedule> listSchedules(Long userId) {
+        requireUserId(userId);
+        return scheduleRepository.findByUserIdOrderByNextRunAtAscIdAsc(userId);
+    }
+
+    @Transactional
+    public Schedule deleteSchedule(Long userId, Long scheduleId) {
+        requireUserId(userId);
+        requireScheduleId(scheduleId);
+        Schedule schedule = scheduleRepository.findByIdAndUserId(scheduleId, userId)
+                .orElseThrow(() -> new ScheduleNotFoundException(scheduleId));
+        if (!schedule.isActive()) {
+            return schedule;
         }
-        return scheduleRepository.findByUserIdAndIsActiveTrueOrderByNextRunAtAscIdAsc(userId);
+        schedule.setActive(false);
+        return scheduleRepository.save(schedule);
     }
 
     @Transactional
@@ -84,15 +110,11 @@ public class ScheduleService {
             Boolean isActive,
             Collection<Long> mcpServerIds
     ) {
-        if (userId == null) {
-            throw new IllegalArgumentException("Идентификатор пользователя не может быть пустым");
-        }
-        if (scheduleId == null) {
-            throw new IllegalArgumentException("Идентификатор расписания не может быть пустым");
-        }
+        requireUserId(userId);
+        requireScheduleId(scheduleId);
 
         Schedule schedule = scheduleRepository.findByIdAndUserId(scheduleId, userId)
-                .orElseThrow(() -> new IllegalArgumentException("Расписание не найдено: " + scheduleId));
+                .orElseThrow(() -> new ScheduleNotFoundException(scheduleId));
 
         boolean cronChanged = false;
         boolean reactivating = false;
@@ -108,7 +130,7 @@ public class ScheduleService {
         if (cronExpression != null) {
             String normalizedCron = cronExpression.trim();
             if (normalizedCron.isEmpty()) {
-                throw new InvalidScheduleCronException(schedule.getId(), "cron expression is blank");
+                throw new InvalidScheduleCronException(schedule.getId(), "Cron-выражение не может быть пустым");
             }
             schedule.setCronExpression(normalizedCron);
             cronChanged = true;
@@ -130,6 +152,9 @@ public class ScheduleService {
         }
 
         if (mcpServerIds != null) {
+            if (mcpServerIds.isEmpty()) {
+                throw new InvalidMcpServerException(schedule.getId(), "В расписании должен быть хотя бы один MCP-сервер");
+            }
             Set<McpServer> resolved = resolveMcpServers(userId, mcpServerIds);
             schedule.setMcpServers(resolved);
         }
@@ -144,7 +169,7 @@ public class ScheduleService {
         Set<Long> uniqueIds = new LinkedHashSet<>();
         for (Long id : mcpServerIds) {
             if (id == null) {
-                throw new IllegalArgumentException("Некорректный ID MCP-сервера: null");
+                throw new InvalidMcpServerException("Некорректный ID MCP-сервера: null");
             }
             uniqueIds.add(id);
         }
@@ -157,14 +182,26 @@ public class ScheduleService {
             List<Long> missing = uniqueIds.stream()
                     .filter(id -> !foundIds.contains(id))
                     .toList();
-            throw new IllegalArgumentException("MCP-серверы не найдены или не принадлежат пользователю: " + missing);
+            throw new InvalidMcpServerException("MCP-серверы не найдены или не принадлежат пользователю: " + missing);
         }
         return new HashSet<>(found);
     }
 
+    private void requireUserId(Long userId) {
+        if (userId == null) {
+            throw new InvalidScheduleRequestException("Идентификатор пользователя не может быть пустым");
+        }
+    }
+
+    private void requireScheduleId(Long scheduleId) {
+        if (scheduleId == null) {
+            throw new InvalidScheduleRequestException("Идентификатор расписания не может быть пустым");
+        }
+    }
+
     private String requireNonBlank(String value, String message) {
         if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(message);
+            throw new InvalidScheduleRequestException(message);
         }
         return value.trim();
     }

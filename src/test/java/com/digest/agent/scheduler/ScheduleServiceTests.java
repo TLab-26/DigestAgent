@@ -3,7 +3,12 @@ package com.digest.agent.scheduler;
 import com.digest.agent.domain.entity.McpServer;
 import com.digest.agent.domain.entity.Schedule;
 import com.digest.agent.domain.entity.User;
+import com.digest.agent.domain.exception.InvalidMcpServerException;
 import com.digest.agent.domain.exception.InvalidScheduleCronException;
+import com.digest.agent.domain.exception.InvalidScheduleException;
+import com.digest.agent.domain.exception.InvalidScheduleRequestException;
+import com.digest.agent.domain.exception.ScheduleNotFoundException;
+import com.digest.agent.domain.exception.SchedulerException;
 import com.digest.agent.domain.repository.McpServerRepository;
 import com.digest.agent.domain.repository.ScheduleRepository;
 import com.digest.agent.domain.repository.UserRepository;
@@ -89,12 +94,12 @@ class ScheduleServiceTests {
         when(mcpServerRepository.findByUserIdAndIdIn(1L, Set.of(10L, 99L)))
                 .thenReturn(List.of(McpServer.builder().id(10L).user(user).name("Jira").url("https://jira.local").build()));
 
-        assertThrows(IllegalArgumentException.class, () ->
+        assertThrows(InvalidScheduleRequestException.class, () ->
                 service.createSchedule(1L, "   ", "0 0 9 * * *", "Prompt", null));
-        assertThrows(IllegalArgumentException.class, () ->
+        assertThrows(InvalidScheduleRequestException.class, () ->
                 service.createSchedule(1L, "Title", "0 0 9 * * *", "", null));
 
-        IllegalArgumentException foreignServerError = assertThrows(IllegalArgumentException.class, () ->
+        InvalidMcpServerException foreignServerError = assertThrows(InvalidMcpServerException.class, () ->
                 service.createSchedule(1L, "Title", "0 0 9 * * *", "Prompt", List.of(10L, 99L)));
         assertTrue(foreignServerError.getMessage().contains("99"));
         verify(scheduleRepository, never()).save(any());
@@ -103,12 +108,73 @@ class ScheduleServiceTests {
     @Test
     void listActiveSchedulesReturnsActiveSchedulesForUser() {
         Schedule active = Schedule.builder().id(5L).title("Active").isActive(true).build();
-        when(scheduleRepository.findByUserIdAndIsActiveTrueOrderByNextRunAtAscIdAsc(1L))
+        when(scheduleRepository.findByUserIdAndActiveTrueOrderByNextRunAtAscIdAsc(1L))
                 .thenReturn(List.of(active));
 
         List<Schedule> result = service.listActiveSchedules(1L);
 
         assertEquals(List.of(active), result);
+    }
+
+    @Test
+    void getScheduleReturnsOwnScheduleAndRejectsMissing() {
+        Schedule schedule = Schedule.builder().id(7L).title("Моё расписание").build();
+        when(scheduleRepository.findByIdAndUserId(7L, 1L)).thenReturn(Optional.of(schedule));
+        when(scheduleRepository.findByIdAndUserId(99L, 1L)).thenReturn(Optional.empty());
+
+        assertEquals(schedule, service.getSchedule(1L, 7L));
+        ScheduleNotFoundException error = assertThrows(ScheduleNotFoundException.class, () -> service.getSchedule(1L, 99L));
+        assertTrue(error.getMessage().contains("99"));
+    }
+
+    @Test
+    void listSchedulesReturnsActiveAndPausedSchedulesForUser() {
+        Schedule active = Schedule.builder().id(5L).title("Active").isActive(true).build();
+        Schedule paused = Schedule.builder().id(6L).title("Paused").isActive(false).build();
+        when(scheduleRepository.findByUserIdOrderByNextRunAtAscIdAsc(1L)).thenReturn(List.of(active, paused));
+
+        assertEquals(List.of(active, paused), service.listSchedules(1L));
+    }
+
+    @Test
+    void deleteScheduleDeactivatesScheduleWithoutRemovingIt() {
+        Schedule schedule = Schedule.builder()
+                .id(7L)
+                .user(user(1L, "Europe/Moscow"))
+                .title("Утренний дайджест")
+                .cronExpression("0 0 9 * * *")
+                .promptTemplate("Собери задачи")
+                .isActive(true)
+                .nextRunAt(Instant.parse("2026-11-24T06:00:00Z"))
+                .mcpServers(new HashSet<>())
+                .build();
+        when(scheduleRepository.findByIdAndUserId(7L, 1L)).thenReturn(Optional.of(schedule));
+        when(scheduleRepository.save(any(Schedule.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Schedule deleted = service.deleteSchedule(1L, 7L);
+
+        assertFalse(deleted.isActive());
+        assertEquals("Утренний дайджест", deleted.getTitle());
+        assertEquals("Собери задачи", deleted.getPromptTemplate());
+        assertEquals(Instant.parse("2026-11-24T06:00:00Z"), deleted.getNextRunAt());
+        verify(scheduleRepository).save(schedule);
+    }
+
+    @Test
+    void deleteScheduleIsIdempotentForInactiveSchedule() {
+        Schedule schedule = Schedule.builder().id(7L).title("Уже на паузе").isActive(false).build();
+        when(scheduleRepository.findByIdAndUserId(7L, 1L)).thenReturn(Optional.of(schedule));
+
+        assertSame(schedule, service.deleteSchedule(1L, 7L));
+        verify(scheduleRepository, never()).save(any());
+    }
+
+    @Test
+    void deleteScheduleRejectsMissingSchedule() {
+        when(scheduleRepository.findByIdAndUserId(99L, 1L)).thenReturn(Optional.empty());
+
+        assertThrows(ScheduleNotFoundException.class, () -> service.deleteSchedule(1L, 99L));
+        verify(scheduleRepository, never()).save(any());
     }
 
     @Test
@@ -149,8 +215,56 @@ class ScheduleServiceTests {
     void updateScheduleRejectsMissingOrForeignSchedule() {
         when(scheduleRepository.findByIdAndUserId(99L, 1L)).thenReturn(Optional.empty());
 
-        assertThrows(IllegalArgumentException.class, () ->
+        assertThrows(ScheduleNotFoundException.class, () ->
                 service.updateSchedule(1L, 99L, "Title", null, null, null, null));
         verify(scheduleRepository, never()).save(any());
+    }
+
+    @Test
+    void nullIdentifiersAreRejectedWithRequestException() {
+        assertThrows(InvalidScheduleRequestException.class, () ->
+                service.createSchedule(null, "Title", "0 0 9 * * *", "Prompt", null));
+        assertThrows(InvalidScheduleRequestException.class, () -> service.listActiveSchedules(null));
+        assertThrows(InvalidScheduleRequestException.class, () -> service.listSchedules(null));
+        assertThrows(InvalidScheduleRequestException.class, () -> service.getSchedule(null, 1L));
+        assertThrows(InvalidScheduleRequestException.class, () -> service.getSchedule(1L, null));
+        assertThrows(InvalidScheduleRequestException.class, () -> service.deleteSchedule(null, 1L));
+        assertThrows(InvalidScheduleRequestException.class, () -> service.deleteSchedule(1L, null));
+        assertThrows(InvalidScheduleRequestException.class, () ->
+                service.updateSchedule(null, 1L, null, null, null, null, null));
+        assertThrows(InvalidScheduleRequestException.class, () ->
+                service.updateSchedule(1L, null, null, null, null, null, null));
+
+        verifyNoInteractions(scheduleRepository, userRepository, mcpServerRepository);
+    }
+
+    @Test
+    void updateScheduleRejectsEmptyMcpServerList() {
+        Schedule existing = Schedule.builder()
+                .id(7L)
+                .user(user(1L, "Europe/Moscow"))
+                .title("Старое название")
+                .cronExpression("0 0 9 * * *")
+                .promptTemplate("Старый промпт")
+                .isActive(true)
+                .mcpServers(new HashSet<>())
+                .build();
+        when(scheduleRepository.findByIdAndUserId(7L, 1L)).thenReturn(Optional.of(existing));
+
+        InvalidMcpServerException error = assertThrows(InvalidMcpServerException.class, () ->
+                service.updateSchedule(1L, 7L, null, null, null, null, List.of()));
+
+        assertTrue(error.getMessage().contains("MCP-сервер"));
+        verify(mcpServerRepository, never()).findByUserIdAndIdIn(any(), any());
+        verify(scheduleRepository, never()).save(any());
+    }
+
+    @Test
+    void typedExceptionsBelongToSchedulerHierarchy() {
+        assertInstanceOf(SchedulerException.class, new InvalidScheduleRequestException("reason"));
+        assertInstanceOf(InvalidScheduleException.class, new ScheduleNotFoundException(1L));
+        assertInstanceOf(InvalidScheduleException.class, new InvalidMcpServerException("reason"));
+        assertInstanceOf(SchedulerException.class, new InvalidScheduleRequestException(1L, "reason"));
+        assertInstanceOf(SchedulerException.class, new InvalidMcpServerException(1L, "reason"));
     }
 }

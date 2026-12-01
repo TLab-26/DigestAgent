@@ -41,7 +41,10 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
                         @Param("now") Instant now, @Param("retryAt") Instant retryAt);
 
     @EntityGraph(attributePaths = "mcpServers")
-    List<Schedule> findByUserIdAndIsActiveTrueOrderByNextRunAtAscIdAsc(Long userId);
+    List<Schedule> findByUserIdOrderByNextRunAtAscIdAsc(Long userId);
+
+    @EntityGraph(attributePaths = "mcpServers")
+    List<Schedule> findByUserIdAndActiveTrueOrderByNextRunAtAscIdAsc(Long userId);
 
     @EntityGraph(attributePaths = "mcpServers")
     Optional<Schedule> findByIdAndUserId(Long id, Long userId);
