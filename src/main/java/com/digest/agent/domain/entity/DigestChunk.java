@@ -38,7 +38,7 @@ public class DigestChunk {
     private String chunkText;
 
     /**
-     * Векторное представление чанка (vector(1024) для BAAI/bge-m3).
+     * Векторное представление чанка (vector(1024)).
      * Хранится в строковом формате '[0.123, -0.456, ...]' с приведением ?::vector.
      */
     @Column(name = "embedding", nullable = false, columnDefinition = "vector(1024)")
@@ -60,9 +60,12 @@ public class DigestChunk {
      * Устанавливает эмбеддинг из массива float.
      */
     public void setEmbeddingFromFloats(float[] vector) {
+        embedding = toVectorLiteral(vector);
+    }
+
+    public static String toVectorLiteral(float[] vector) {
         if (vector == null) {
-            this.embedding = null;
-            return;
+            return null;
         }
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < vector.length; i++) {
@@ -72,7 +75,7 @@ public class DigestChunk {
             sb.append(vector[i]);
         }
         sb.append("]");
-        this.embedding = sb.toString();
+        return sb.toString();
     }
 
     /**
