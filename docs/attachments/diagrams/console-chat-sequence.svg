@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1290" width="1440" height="1290" role="img" aria-labelledby="title desc">
+  <title id="title">DigestAgent сейчас. Один ход консольного чата</title>
+  <desc id="desc">Сервис сохраняет сообщение пользователя и проверяет число записей. Резюме обновляется в фоне. Harness обращается к модели до пяти раз и выполняет инструменты по её запросу. Консоль получает ChatMessage и выводит его текст.</desc>
+  <defs>
+    <marker id="call" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#30475f" />
+    </marker>
+    <marker id="reply" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M1 1 L9 5 L1 9" fill="none" stroke="#30475f" stroke-width="1.4" />
+    </marker>
+  </defs>
+  <rect width="1440" height="1290" fill="white" />
+  <g font-family="Arial, sans-serif" fill="#162a40">
+    <text x="24" y="35" font-size="27" text-anchor="start" font-weight="700">DigestAgent сейчас. Один ход консольного чата</text>
+    <path d="M95 108 V1270" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 6" />
+    <rect x="18.0" y="57" width="154" height="51" rx="5" fill="#f2f5f9" stroke="#839ab3" />
+    <text x="95" y="88" font-size="17" text-anchor="middle" font-weight="700">Пользователь</text>
+    <path d="M277 108 V1270" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 6" />
+    <rect x="193.5" y="57" width="167" height="51" rx="5" fill="#f2f5f9" stroke="#839ab3" />
+    <text x="277" y="79" font-size="17" text-anchor="middle" font-weight="700">Консоль</text>
+    <text x="277" y="98" font-size="13" text-anchor="middle" font-weight="400">ConsoleChatRunner</text>
+    <path d="M463 108 V1270" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 6" />
+    <rect x="379.5" y="57" width="167" height="51" rx="5" fill="#f2f5f9" stroke="#839ab3" />
+    <text x="463" y="79" font-size="17" text-anchor="middle" font-weight="700">Сервис чата</text>
+    <text x="463" y="98" font-size="13" text-anchor="middle" font-weight="400">ChatService</text>
+    <path d="M651 108 V1270" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 6" />
+    <rect x="567.5" y="57" width="167" height="51" rx="5" fill="#e9f2ff" stroke="#839ab3" />
+    <text x="651" y="79" font-size="17" text-anchor="middle" font-weight="700">Harness</text>
+    <text x="651" y="98" font-size="13" text-anchor="middle" font-weight="400">AgentHarnessService</text>
+    <path d="M844 108 V1270" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 6" />
+    <rect x="760.5" y="57" width="167" height="51" rx="5" fill="#f2f5f9" stroke="#839ab3" />
+    <text x="844" y="79" font-size="17" text-anchor="middle" font-weight="700">Инструменты</text>
+    <text x="844" y="98" font-size="13" text-anchor="middle" font-weight="400">DigestAgentTools</text>
+    <path d="M1084 108 V1270" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 6" />
+    <rect x="1000.5" y="57" width="167" height="51" rx="5" fill="#eaf5ef" stroke="#839ab3" />
+    <text x="1084" y="88" font-size="17" text-anchor="middle" font-weight="700">PostgreSQL</text>
+    <path d="M1310 108 V1270" stroke="#9aadc2" stroke-width="1.1" stroke-dasharray="4 6" />
+    <rect x="1226.5" y="57" width="167" height="51" rx="5" fill="#f4f0fb" stroke="#839ab3" />
+    <text x="1310" y="79" font-size="17" text-anchor="middle" font-weight="700">Языковая модель</text>
+    <text x="1310" y="98" font-size="13" text-anchor="middle" font-weight="400">OpenRouter</text>
+    <rect x="585" y="676" width="796" height="313" fill="none" stroke="#839ab3" />
+    <path d="M585 701 H625 L643 676" fill="none" stroke="#839ab3" />
+    <text x="607" y="694" font-size="14" text-anchor="middle" font-weight="700">loop</text>
+    <rect x="271" y="144" width="12" height="1113" rx="1" fill="#dceafd" stroke="#5278a0" />
+    <rect x="457" y="187" width="12" height="1024" rx="1" fill="#dceafd" stroke="#5278a0" />
+    <rect x="645" y="459" width="12" height="721" rx="1" fill="#dceafd" stroke="#5278a0" />
+    <rect x="1078" y="232" width="12" height="32" rx="1" fill="#dceafd" stroke="#5278a0" />
+    <rect x="1078" y="504" width="12" height="38" rx="1" fill="#dceafd" stroke="#5278a0" />
+    <rect x="1304" y="593" width="12" height="41" rx="1" fill="#dceafd" stroke="#5278a0" />
+    <rect x="1078" y="731" width="12" height="17" rx="1" fill="#dceafd" stroke="#5278a0" />
+    <rect x="838" y="782" width="12" height="94" rx="1" fill="#dceafd" stroke="#5278a0" />
+    <rect x="1078" y="817" width="12" height="22" rx="1" fill="#dceafd" stroke="#5278a0" />
+    <rect x="1078" y="907" width="12" height="21" rx="1" fill="#dceafd" stroke="#5278a0" />
+    <rect x="1304" y="954" width="12" height="21" rx="1" fill="#dceafd" stroke="#5278a0" />
+    <rect x="1078" y="1119" width="12" height="29" rx="1" fill="#dceafd" stroke="#5278a0" />
+    <text x="672" y="699" font-size="15" text-anchor="start" font-weight="400" paint-order="stroke" stroke="white" stroke-width="5" stroke-linejoin="round">[модель запросила инструмент] До 5 вызовов модели за ход</text>
+    <path d="M95 144 H271" fill="none" stroke="#30475f" stroke-width="1.75" marker-end="url(#call)" />
+    <text x="183.0" y="133" font-size="17" text-anchor="middle" font-weight="400" paint-order="stroke" stroke="white" stroke-width="5" stroke-linejoin="round">Ввести сообщение</text>
+    <path d="M283 187 H457" fill="none" stroke="#30475f" stroke-width="1.75" marker-end="url(#call)" />
+    <text x="370.0" y="176" font-size="17" text-anchor="middle" font-weight="400" paint-order="stroke" stroke="white" stroke-width="5" stroke-linejoin="round">sendMessage</text>
+    <path d="M469 232 H1078" fill="none" stroke="#30475f" stroke-width="1.75" marker-end="url(#call)" />
+    <text x="773.5" y="221" font-size="17" text-anchor="middle" font-weight="400" paint-order="stroke" stroke="white" stroke-width="5" stroke-linejoin="round">Сохранить сообщение пользователя в chat_messages</text>
+    <path d="M1078 264 H469" fill="none" stroke="#30475f" stroke-width="1.75" stroke-dasharray="6 5" marker-end="url(#reply)" />
+    <text x="773.5" y="253" font-size="15" text-anchor="middle" font-weight="400" paint-order="stroke" stroke="white" stroke-width="5" stroke-linejoin="round">Сообщение сохранено</text>
+    <path d="M469 459 H645" fill="none" stroke="#30475f" stroke-width="1.75" marker-end="url(#call)" />
+    <text x="557.0" y="448" font-size="17" text-anchor="middle" font-weight="400" paint-order="stroke" stroke="white" stroke-width="5" stroke-linejoin="round">runChatTurn</text>
+    <path d="M657 504 H1078" fill="none" stroke="#30475f" stroke-width="1.75" marker-end="url(#call)" />
+    <text x="867.5" y="493" font-size="17" text-anchor="middle" font-weight="400" paint-order="stroke" stroke="white" stroke-width="5" stroke-linejoin="round">Прочитать профиль и контекст сессии</text>
+    <path d="M1078 542 H657" fill="none" stroke="#30475f" stroke-width="1.75" stroke-dasharray="6 5" marker-end="url(#reply)" />
+    <text x="867.5" y="531" font-size="17" text-anchor="middle" font-weight="400" paint-order="stroke" stroke="white" stroke-width="5" stroke-linejoin="round">Профиль, резюме и до 20 сообщений</text>
+    <path d="M657 593 H1304" fill="none" stroke="#30475f" stroke-width="1.75" marker-end="url(#call)" />
+    <text x="980.5" y="582" font-size="17" text-anchor="middle" font-weight="400" paint-order="stroke" stroke="white" stroke-width="5" stroke-linejoin="round">Отправить контекст и список инструментов</text>
+    <path d="M1304 634 H657" fill="none" stroke="#30475f" stroke-width="1.75" stroke-dasharray="6 5" marker-end="url(#reply)" />
+    <text x="980.5" y="623" font-size="17" text-anchor="middle" font-weight="400" paint-order="stroke" stroke="white" stroke-width="5" stroke-linejoin="round">Текст ответа или tool_calls</text>
+    <path d="M657 731 H1078" fill="none" stroke="#30475f" stroke-width="1.75" marker-end="url(#call)" />
+    <text x="867.5" y="720" font-size="16" text-anchor="middle" font-weight="400" paint-order="stroke" stroke="white" stroke-width="5" stroke-linejoin="round">Сохранить tool_calls</text>
+    <path d="M1078 748 H657" fill="none" stroke="#30475f" stroke-width="1.75" stroke-dasharray="6 5" marker-end="url(#reply)" />
+    <text x="867.5" y="743" font-size="13" text-anchor="middle" font-weight="400" paint-order="stroke" stroke="white" stroke-width="5" stroke-linejoin="round">Сохранено</text>
+    <path d="M657 782 H838" fill="none" stroke="#30475f" stroke-width="1.75" marker-end="url(#call)" />
+    <text x="747.5" y="771" font-size="15" text-anchor="middle" font-weight="400" paint-order="stroke" stroke="white" stroke-width="5" stroke-linejoin="round">Вызвать инструмент</text>
+    <text x="747" y="798" font-size="13" text-anchor="middle" font-weight="400" paint-order="stroke" stroke="white" stroke-width="5" stroke-linejoin="round">ToolCallingManager</text>
+    <path d="M850 817 H1078" fill="none" stroke="#30475f" stroke-width="1.75" marker-end="url(#call)" />
+    <text x="964.0" y="806" font-size="15" text-anchor="middle" font-weight="400" paint-order="stroke" stroke="white" stroke-width="5" stroke-linejoin="round">Список MCP или профиль</text>
+    <path d="M1078 839 H850" fill="none" stroke="#30475f" stroke-width="1.75" stroke-dasharray="6 5" marker-end="url(#reply)" />
+    <text x="964.0" y="832" font-size="14" text-anchor="middle" font-weight="400" paint-order="stroke" stroke="white" stroke-width="5" stroke-linejoin="round">Данные или подтверждение</text>
+    <path d="M838 876 H657" fill="none" stroke="#30475f" stroke-width="1.75" stroke-dasharray="6 5" marker-end="url(#reply)" />
+    <text x="747.5" y="865" font-size="15" text-anchor="middle" font-weight="400" paint-order="stroke" stroke="white" stroke-width="5" stroke-linejoin="round">Результат</text>
+    <path d="M657 907 H1078" fill="none" stroke="#30475f" stroke-width="1.75" marker-end="url(#call)" />
+    <text x="867.5" y="896" font-size="16" text-anchor="middle" font-weight="400" paint-order="stroke" stroke="white" stroke-width="5" stroke-linejoin="round">Сохранить результат инструмента</text>
+    <path d="M1078 928 H657" fill="none" stroke="#30475f" stroke-width="1.75" stroke-dasharray="6 5" marker-end="url(#reply)" />
+    <text x="867.5" y="922" font-size="13" text-anchor="middle" font-weight="400" paint-order="stroke" stroke="white" stroke-width="5" stroke-linejoin="round">Сохранено</text>
+    <path d="M657 954 H1304" fill="none" stroke="#30475f" stroke-width="1.75" marker-end="url(#call)" />
+    <text x="980.5" y="943" font-size="16" text-anchor="middle" font-weight="400" paint-order="stroke" stroke="white" stroke-width="5" stroke-linejoin="round">Передать результат модели, если остались шаги</text>
+    <path d="M1304 975 H657" fill="none" stroke="#30475f" stroke-width="1.75" stroke-dasharray="6 5" marker-end="url(#reply)" />
+    <text x="980.5" y="969" font-size="15" text-anchor="middle" font-weight="400" paint-order="stroke" stroke="white" stroke-width="5" stroke-linejoin="round">Текст или следующий вызов</text>
+    <path d="M657 1119 H1078" fill="none" stroke="#30475f" stroke-width="1.75" marker-end="url(#call)" />
+    <text x="867.5" y="1108" font-size="17" text-anchor="middle" font-weight="400" paint-order="stroke" stroke="white" stroke-width="5" stroke-linejoin="round">Сохранить ответ в chat_messages</text>
+    <path d="M1078 1148 H657" fill="none" stroke="#30475f" stroke-width="1.75" stroke-dasharray="6 5" marker-end="url(#reply)" />
+    <text x="867.5" y="1137" font-size="15" text-anchor="middle" font-weight="400" paint-order="stroke" stroke="white" stroke-width="5" stroke-linejoin="round">Ответ сохранён</text>
+    <path d="M645 1180 H469" fill="none" stroke="#30475f" stroke-width="1.75" stroke-dasharray="6 5" marker-end="url(#reply)" />
+    <text x="557.0" y="1169" font-size="16" text-anchor="middle" font-weight="400" paint-order="stroke" stroke="white" stroke-width="5" stroke-linejoin="round">ChatMessage</text>
+    <path d="M457 1211 H283" fill="none" stroke="#30475f" stroke-width="1.75" stroke-dasharray="6 5" marker-end="url(#reply)" />
+    <text x="370.0" y="1200" font-size="16" text-anchor="middle" font-weight="400" paint-order="stroke" stroke="white" stroke-width="5" stroke-linejoin="round">ChatMessage</text>
+    <path d="M271 1257 H95" fill="none" stroke="#30475f" stroke-width="1.75" stroke-dasharray="6 5" marker-end="url(#reply)" />
+    <text x="183.0" y="1246" font-size="13" text-anchor="middle" font-weight="400" paint-order="stroke" stroke="white" stroke-width="5" stroke-linejoin="round">Вывести reply.getContent()</text>
+    <rect x="1078" y="303" width="12" height="28" rx="1" fill="#dceafd" stroke="#5278a0" />
+    <path d="M469 303 H1078" fill="none" stroke="#30475f" stroke-width="1.75" marker-end="url(#call)" />
+    <text x="773.5" y="292" font-size="16" text-anchor="middle" paint-order="stroke" stroke="white" stroke-width="5" stroke-linejoin="round">Посчитать записи в сессии</text>
+    <path d="M1078 331 H469" fill="none" stroke="#30475f" stroke-width="1.75" marker-end="url(#reply)" stroke-dasharray="6 5" />
+    <text x="773.5" y="321" font-size="16" text-anchor="middle" paint-order="stroke" stroke="white" stroke-width="5" stroke-linejoin="round">Число записей</text>
+    <path d="M469 382 H496" fill="none" stroke="#839ab3" stroke-dasharray="4 4" />
+    <path d="M496 344 H1012 L1028 360 V422 H496 Z M1012 344 V360 H1028" fill="#f2f5f9" stroke="#839ab3" />
+    <text x="510" y="364" font-size="15" font-weight="700">Фоновое обновление резюме</text>
+    <text x="510" y="387" font-size="14">Если записей больше 20 и число кратно 5, запускается обновление.</text>
+    <text x="510" y="405" font-size="14">Текущий ход продолжается сразу и может взять прежнее резюме.</text>
+    <path d="M657 1041 H679" fill="none" stroke="#839ab3" stroke-dasharray="4 4" />
+    <path d="M679 1003 H1231 L1247 1019 V1081 H679 Z M1231 1003 V1019 H1247" fill="#f2f5f9" stroke="#839ab3" />
+    <text x="693" y="1023" font-size="15" font-weight="700">Если пятый вызов модели запросил инструмент</text>
+    <text x="693" y="1046" font-size="14">Harness выполняет инструмент и сохраняет результат.</text>
+    <text x="693" y="1064" font-size="14">Вместо следующего вызова модели сохраняет сообщение о достижении лимита.</text>
+  </g>
+</svg>

@@ -27,6 +27,7 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-webmvc")
 	implementation("org.flywaydb:flyway-database-postgresql")
 	implementation("org.springframework.ai:spring-ai-starter-model-openai")
+	implementation("org.springframework.ai:spring-ai-mcp")
 	implementation("org.springframework.ai:spring-ai-starter-vector-store-pgvector")
 	implementation("com.cronutils:cron-utils:9.2.1")
 

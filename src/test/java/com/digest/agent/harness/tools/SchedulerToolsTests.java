@@ -4,6 +4,8 @@ import com.digest.agent.domain.entity.McpServer;
 import com.digest.agent.domain.entity.Schedule;
 import com.digest.agent.domain.exception.InvalidScheduleCronException;
 import com.digest.agent.domain.exception.ScheduleNotFoundException;
+import com.digest.agent.domain.exception.InvalidScheduleException;
+import com.digest.agent.domain.exception.InvalidScheduleTimezoneException;
 import com.digest.agent.scheduler.ScheduleService;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.model.ToolContext;
@@ -213,5 +215,106 @@ class SchedulerToolsTests {
         assertThrows(IllegalStateException.class, () -> tools.getSchedule(1L, emptyContext));
         assertThrows(IllegalStateException.class, () -> tools.deleteSchedule(1L, emptyContext));
         assertThrows(IllegalStateException.class, () -> tools.createSchedule("T", "0 0 9 * * *", "P", null, null));
+    }
+
+    @Test
+    void createScheduleReturnsReadableErrorOnInvalidScheduleOrIllegalArgument() {
+        when(scheduleService.createSchedule(1L, "T1", "0 0 9 * * *", "P", null))
+                .thenThrow(new InvalidScheduleTimezoneException(null, "invalid timezone"));
+        when(scheduleService.createSchedule(1L, "T2", "0 0 9 * * *", "P", List.of(99L)))
+                .thenThrow(new IllegalArgumentException("MCP-сервер не найден: 99"));
+
+        String tzError = tools.createSchedule("T1", "0 0 9 * * *", "P", null, context(1L, "Europe/Moscow"));
+        String argError = tools.createSchedule("T2", "0 0 9 * * *", "P", List.of(99L), context(1L, "Europe/Moscow"));
+
+        assertTrue(tzError.contains("Не удалось создать расписание:"));
+        assertTrue(tzError.contains("invalid timezone"));
+        assertTrue(argError.contains("Не удалось создать расписание:"));
+        assertTrue(argError.contains("99"));
+    }
+
+    @Test
+    void updateScheduleReturnsReadableErrorOnInvalidCronAndInvalidSchedule() {
+        when(scheduleService.updateSchedule(1L, 7L, null, "bad cron", null, null, null))
+                .thenThrow(new InvalidScheduleCronException(7L, "bad cron"));
+        when(scheduleService.updateSchedule(1L, 7L, "T", null, null, null, null))
+                .thenThrow(new InvalidScheduleException(7L, "broken state"));
+
+        String cronError = tools.updateSchedule(7L, null, "bad cron", null, null, null, context(1L, "Europe/Moscow"));
+        String invalidError = tools.updateSchedule(7L, "T", null, null, null, null, context(1L, "Europe/Moscow"));
+
+        assertTrue(cronError.contains("некорректное cron-выражение 'bad cron'"));
+        assertTrue(cronError.contains("0 0 9 * * *"));
+        assertTrue(invalidError.contains("Не удалось обновить расписание:"));
+        assertTrue(invalidError.contains("broken state"));
+    }
+
+    @Test
+    void formatScheduleIncludesLastRunHandlesNullNextRunAndSortsMultipleMcpServers() {
+        McpServer nullIdServer = McpServer.builder().id(null).name("NoId").url("https://noid.local").build();
+        McpServer secondServer = McpServer.builder().id(10L).name("Beta").url("https://b.local").build();
+        McpServer firstServer = McpServer.builder().id(2L).name("Alpha").url("https://a.local").build();
+
+        Schedule withServersAndLastRun = Schedule.builder()
+                .id(5L)
+                .title("С серверами")
+                .cronExpression("0 0 9 * * *")
+                .promptTemplate("Промпт 1")
+                .isActive(true)
+                .nextRunAt(null)
+                .lastRunAt(Instant.parse("2026-11-20T06:00:00Z"))
+                .mcpServers(Set.of(nullIdServer, secondServer, firstServer))
+                .build();
+
+        Schedule withoutServers = Schedule.builder()
+                .id(6L)
+                .title("Без серверов")
+                .cronExpression("0 0 10 * * *")
+                .promptTemplate("Промпт 2")
+                .isActive(false)
+                .nextRunAt(Instant.parse("2026-11-21T07:00:00Z"))
+                .mcpServers(Set.of())
+                .build();
+
+        when(scheduleService.listActiveSchedules(1L)).thenReturn(List.of(withServersAndLastRun, withoutServers));
+
+        String response = tools.listActiveSchedules(context(1L, "Europe/Moscow"));
+
+        assertTrue(response.contains("следующий запуск: не запланирован"));
+        assertTrue(response.contains("последний запуск: 2026-11-20 09:00"));
+        assertTrue(response.contains("MCP-серверы: Alpha (id=2), Beta (id=10), NoId (id=null)"));
+        assertTrue(response.contains("MCP-серверы: не указаны"));
+    }
+
+    @Test
+    void resolveZoneIdFallsBackToMoscowOnMissingBlankOrInvalidTimezone() {
+        Schedule active = Schedule.builder()
+                .id(4L)
+                .title("Тест")
+                .cronExpression("0 0 9 * * *")
+                .promptTemplate("Промпт")
+                .isActive(true)
+                .nextRunAt(Instant.parse("2026-11-21T06:00:00Z"))
+                .build();
+        when(scheduleService.listActiveSchedules(1L)).thenReturn(List.of(active));
+
+        String missingTz = tools.listActiveSchedules(new ToolContext(Map.of(DigestAgentTools.CTX_USER_ID, 1L)));
+        String blankTz = tools.listActiveSchedules(context(1L, "   "));
+        String invalidTz = tools.listActiveSchedules(context(1L, "Mars/Olympus"));
+
+        assertTrue(missingTz.contains("2026-11-21 09:00"));
+        assertTrue(blankTz.contains("2026-11-21 09:00"));
+        assertTrue(invalidTz.contains("2026-11-21 09:00"));
+    }
+
+    @Test
+    void requireUserIdAcceptsNumericTypesAndRejectsInvalidType() {
+        when(scheduleService.listActiveSchedules(1L)).thenReturn(List.of());
+
+        String ok = tools.listActiveSchedules(new ToolContext(Map.of(DigestAgentTools.CTX_USER_ID, 1)));
+        assertEquals("Активных расписаний пока нет.", ok);
+
+        ToolContext invalidUserId = new ToolContext(Map.of(DigestAgentTools.CTX_USER_ID, "1"));
+        assertThrows(IllegalStateException.class, () -> tools.listActiveSchedules(invalidUserId));
     }
 }
