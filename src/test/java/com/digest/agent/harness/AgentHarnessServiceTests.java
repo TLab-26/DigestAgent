@@ -10,11 +10,15 @@ import com.digest.agent.domain.repository.ChatMessageRepository;
 import com.digest.agent.domain.repository.ChatSessionRepository;
 import com.digest.agent.domain.repository.McpServerRepository;
 import com.digest.agent.domain.repository.UserRepository;
+import com.digest.agent.embedding.DigestHistoryService;
 import com.digest.agent.harness.tools.DigestAgentTools;
 import com.digest.agent.harness.tools.SchedulerTools;
 import com.digest.agent.mcp.McpRegistrationService;
 import com.digest.agent.scheduler.ScheduleService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
@@ -58,7 +62,8 @@ class AgentHarnessServiceTests {
                 mcpServerRepository,
                 userRepository,
                 TransactionOperations.withoutTransaction(),
-                mcpRegistrationService
+                mcpRegistrationService,
+                mock(DigestHistoryService.class)
         );
         SchedulerTools schedulerTools = new SchedulerTools(scheduleService);
         return new AgentHarnessService(
@@ -155,6 +160,7 @@ class AgentHarnessServiceTests {
                 "register_mcp_server",
                 "list_mcp_servers",
                 "save_user_preference",
+                "search_digest_history",
                 "create_schedule",
                 "list_active_schedules",
                 "list_schedules",
@@ -172,13 +178,15 @@ class AgentHarnessServiceTests {
         assertTrue(chatSession.getUpdatedAt().isAfter(Instant.parse("2026-11-20T00:00:00Z")));
     }
 
-    @Test
-    void runChatTurnOmitsOptionalPromptSectionsAndDefaultsBlankTimezoneToMoscow() {
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"   ", "unknown"})
+    void runChatTurnOmitsOptionalPromptSectionsAndDefaultsInvalidTimezoneToMoscow(String timezone) {
         AgentHarnessService service = createService(toolCallingManager, 5);
         User user = User.builder()
                 .id(1L)
                 .username("dev")
-                .timezone("   ")
+                .timezone(timezone)
                 .profileSummary(null)
                 .build();
         ChatSession chatSession = session(11L, user, "");
@@ -195,6 +203,8 @@ class AgentHarnessServiceTests {
 
         SystemMessage systemMessage = assertInstanceOf(SystemMessage.class, promptCaptor.getValue().getInstructions().get(0));
         assertTrue(systemMessage.getText().contains("Europe/Moscow"));
+        var options = (ToolCallingChatOptions) promptCaptor.getValue().getOptions();
+        assertEquals("Europe/Moscow", options.getToolContext().get(DigestAgentTools.CTX_TIMEZONE));
         assertFalse(systemMessage.getText().contains("Используй эти факты о пользователе"));
         assertFalse(systemMessage.getText().contains("Этот диалог начался раньше"));
     }
@@ -223,7 +233,7 @@ class AgentHarnessServiceTests {
         ToolCallingChatOptions options = assertInstanceOf(ToolCallingChatOptions.class, promptCaptor.getValue().getOptions());
         assertEquals("test-model", options.getModel());
         assertEquals(0.3, options.getTemperature());
-        assertEquals(9, options.getToolCallbacks().size());
+        assertEquals(10, options.getToolCallbacks().size());
         assertEquals(1L, options.getToolContext().get(DigestAgentTools.CTX_USER_ID));
     }
 

@@ -3,8 +3,11 @@ package com.digest.agent.harness.tools;
 import com.digest.agent.domain.entity.McpServer;
 import com.digest.agent.domain.entity.User;
 import com.digest.agent.domain.enums.McpStatus;
+import com.digest.agent.domain.exception.EmbeddingOperationException;
 import com.digest.agent.domain.repository.McpServerRepository;
 import com.digest.agent.domain.repository.UserRepository;
+import com.digest.agent.embedding.DigestHistoryService;
+import com.digest.agent.embedding.HistoryResponse;
 import com.digest.agent.mcp.McpRegistrationService;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.model.ToolContext;
@@ -12,6 +15,8 @@ import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.method.MethodToolCallbackProvider;
 import org.springframework.transaction.support.TransactionOperations;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -28,12 +33,16 @@ class DigestAgentToolsTests {
     private final McpServerRepository mcpServerRepository = mock(McpServerRepository.class);
     private final UserRepository userRepository = mock(UserRepository.class);
     private final McpRegistrationService mcpRegistrationService = mock(McpRegistrationService.class);
+    private final DigestHistoryService historyService = mock(DigestHistoryService.class);
     private final DigestAgentTools tools = new DigestAgentTools(
             mcpServerRepository,
             userRepository,
             TransactionOperations.withoutTransaction(),
-            mcpRegistrationService
+            mcpRegistrationService,
+            historyService
     );
+
+    private final ToolContext historyContext = new ToolContext(Map.of("userId", 21L, "timezone", "Europe/Samara"));
 
     private ToolContext context(Object userId) {
         return new ToolContext(Map.of(DigestAgentTools.CTX_USER_ID, userId));
@@ -50,7 +59,7 @@ class DigestAgentToolsTests {
                 .map(cb -> cb.getToolDefinition().name())
                 .collect(Collectors.toSet());
 
-        assertEquals(Set.of("register_mcp_server", "list_mcp_servers", "save_user_preference"), names);
+        assertEquals(Set.of("register_mcp_server", "list_mcp_servers", "save_user_preference", "search_digest_history"), names);
     }
 
     @Test
@@ -168,5 +177,54 @@ class DigestAgentToolsTests {
         assertThrows(IllegalStateException.class, () -> tools.saveUserPreference("Факт", invalidTypeContext));
 
         verifyNoInteractions(mcpServerRepository, userRepository, mcpRegistrationService);
+    }
+
+    @Test
+    void takesOwnerAndTimezoneFromContextAndPassesLocalDates() {
+        when(historyService.isValidQuery("релиз")).thenReturn(true);
+        var from = LocalDate.of(2026, 11, 24);
+        var until = from.plusDays(1);
+        var result = new HistoryResponse.Result(HistoryResponse.Status.OK, from, until, List.of(), null);
+        when(historyService.search(21L, ZoneId.of("Europe/Samara"), "релиз", from, until)).thenReturn(result);
+        assertSame(result, tools.searchDigestHistory("релиз", "2026-11-24", "2026-11-25", historyContext));
+    }
+
+    @Test
+    void reportsMissingOrInvalidContext() {
+        assertEquals("NO_CONTEXT", error(tools.searchDigestHistory("релиз", null, null, null)).code());
+        assertEquals("NO_CONTEXT", error(tools.searchDigestHistory("релиз", null, null,
+                new ToolContext(Map.of("userId", 1L, "timezone", "unknown")))).code());
+        verifyNoInteractions(historyService);
+    }
+
+    @Test
+    void validatesQueryAndDates() {
+        assertEquals("query", error(tools.searchDigestHistory("", null, null, historyContext)).details().getFirst().field());
+        when(historyService.isValidQuery("релиз")).thenReturn(true);
+        assertEquals("from", error(tools.searchDigestHistory("релиз", "2026-11-31", null, historyContext))
+                .details().getFirst().field());
+        assertEquals("until", error(tools.searchDigestHistory("релиз", null, "25.11.2026", historyContext))
+                .details().getFirst().field());
+        assertEquals("until", error(tools.searchDigestHistory("релиз", "2026-11-24", "2026-11-24", historyContext))
+                .details().getFirst().field());
+    }
+
+    @Test
+    void returnsSafeStructuredErrors() {
+        when(historyService.isValidQuery("релиз")).thenReturn(true);
+        for (var code : EmbeddingOperationException.Code.values()) {
+            doThrow(new EmbeddingOperationException(code, code.name(), true, false,
+                    new RuntimeException("private provider details")))
+                    .when(historyService).search(21L, ZoneId.of("Europe/Samara"), "релиз", null, null);
+            var error = error(tools.searchDigestHistory("релиз", null, null, historyContext));
+            assertEquals(code.name(), error.code());
+            assertEquals(HistoryResponse.Status.ERROR, error.status());
+            assertTrue(error.retryable());
+            assertFalse(error.message().contains("provider"));
+        }
+    }
+
+    private HistoryResponse.SearchError error(Object response) {
+        return assertInstanceOf(HistoryResponse.SearchError.class, response);
     }
 }

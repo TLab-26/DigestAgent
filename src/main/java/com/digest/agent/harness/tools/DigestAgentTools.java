@@ -2,8 +2,13 @@ package com.digest.agent.harness.tools;
 
 import com.digest.agent.domain.entity.McpServer;
 import com.digest.agent.domain.entity.User;
+import com.digest.agent.domain.exception.EmbeddingOperationException;
 import com.digest.agent.domain.repository.McpServerRepository;
 import com.digest.agent.domain.repository.UserRepository;
+import com.digest.agent.embedding.DigestHistoryService;
+import com.digest.agent.embedding.HistoryResponse.ErrorDetail;
+import com.digest.agent.embedding.HistoryResponse.SearchError;
+import com.digest.agent.embedding.HistoryResponse;
 import com.digest.agent.mcp.McpRegistrationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.model.ToolContext;
@@ -12,6 +17,9 @@ import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionOperations;
 
+import java.time.DateTimeException;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 
 /**
@@ -28,6 +36,7 @@ public class DigestAgentTools {
     private final UserRepository userRepository;
     private final TransactionOperations transactionOperations;
     private final McpRegistrationService mcpRegistrationService;
+    private final DigestHistoryService digestHistoryService;
 
     @Tool(name = "register_mcp_server",
             description = "Подключает MCP-источник по явно указанному пользователем URL. Вызывай только по просьбе подключить этот источник.")
@@ -37,6 +46,61 @@ public class DigestAgentTools {
             ToolContext toolContext) {
         var server = mcpRegistrationService.register(requireUserId(toolContext), name, url);
         return "Источник %s [id=%d], статус: %s.".formatted(server.getName(), server.getId(), server.getStatus());
+    }
+
+    @Tool(name = "search_digest_history", description = """
+            Ищет сведения в ранее сохранённых сводках пользователя. Вызывай для вопросов по истории сводок.
+            В ответе укажи даты и подписки найденных сводок и вставь их digestPath как Markdown-ссылки.
+            При partial объясни, что часть сводок пока недоступна. При ok с пустым matches сообщи,
+            что подходящих сведений нет. При error сообщи о сбое.
+            """)
+    public HistoryResponse searchDigestHistory(
+            @ToolParam(description = "Текст вопроса пользователя по истории сводок") String query,
+            @ToolParam(required = false, description = "Начало периода YYYY-MM-DD включительно") String from,
+            @ToolParam(required = false, description = "Конец периода YYYY-MM-DD исключительно") String until,
+            ToolContext toolContext) {
+        Long userId;
+        ZoneId timezone;
+        try {
+            userId = requireUserId(toolContext);
+            Object rawZone = toolContext.getContext().get(CTX_TIMEZONE);
+            if (userId <= 0 || !(rawZone instanceof String zone)) {
+                return noContext();
+            }
+            timezone = ZoneId.of(zone);
+        } catch (IllegalStateException | DateTimeException exception) {
+            return noContext();
+        }
+        if (!digestHistoryService.isValidQuery(query)) {
+            return invalidInput("query", "Укажите непустой вопрос длиной до 384 токенов.");
+        }
+        LocalDate fromDate;
+        LocalDate untilDate;
+        try {
+            fromDate = parseDate(from);
+        } catch (DateTimeException exception) {
+            return invalidInput("from", "Дата from должна иметь формат YYYY-MM-DD.");
+        }
+        try {
+            untilDate = parseDate(until);
+        } catch (DateTimeException exception) {
+            return invalidInput("until", "Дата until должна иметь формат YYYY-MM-DD.");
+        }
+        if (fromDate != null && untilDate != null && !untilDate.isAfter(fromDate)) {
+            return invalidInput("until", "Дата until должна быть позже from.");
+        }
+        try {
+            return digestHistoryService.search(userId, timezone, query, fromDate, untilDate);
+        } catch (EmbeddingOperationException exception) {
+            String message = switch (exception.getCode()) {
+                case STORAGE_ERROR -> "Не удалось прочитать историю сводок.";
+                case INVALID_EMBEDDING -> "Модель векторизации вернула некорректный результат.";
+                case EMBEDDING_UNAVAILABLE -> exception.isRetryable()
+                        ? "Модель векторизации временно недоступна. Попробуйте позже."
+                        : "Модель векторизации недоступна.";
+            };
+            return new SearchError(exception.getCode().name(), message, exception.isRetryable(), null);
+        }
     }
 
     @Tool(name = "list_mcp_servers",
@@ -88,5 +152,24 @@ public class DigestAgentTools {
             return number.longValue();
         }
         throw new IllegalStateException("Некорректный тип userId в ToolContext: " + raw);
+    }
+
+    private LocalDate parseDate(String date) {
+        if (date == null) {
+            return null;
+        }
+        if (!date.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) {
+            throw new DateTimeException("Некорректный формат даты");
+        }
+        return LocalDate.parse(date);
+    }
+
+    private SearchError noContext() {
+        return new SearchError("NO_CONTEXT", "Не удалось получить данные текущей сессии.", false, null);
+    }
+
+    private SearchError invalidInput(String field, String message) {
+        return new SearchError("INVALID_INPUT", "Проверьте аргументы вызова.", false,
+                List.of(new ErrorDetail(field, message)));
     }
 }

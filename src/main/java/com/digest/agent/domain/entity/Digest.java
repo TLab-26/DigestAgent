@@ -34,6 +34,15 @@ public class Digest {
     @Column(name = "content", nullable = false, columnDefinition = "text")
     private String content;
 
+    @Column(name = "indexed_content_hash", length = 64)
+    private String indexedContentHash;
+
+    @Column(name = "index_error_code", length = 64)
+    private String indexErrorCode;
+
+    @Column(name = "index_retry_after")
+    private Instant indexRetryAfter;
+
     @Builder.Default
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();

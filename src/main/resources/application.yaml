@@ -4,10 +4,6 @@ spring:
   config:
     import: "optional:file:.env[.properties]"
 
-  # ПРи реализации в Web, а не консоли убрать
-  main:
-    web-application-type: none
-
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/digest_db}
     username: ${SPRING_DATASOURCE_USERNAME:postgres}
@@ -42,9 +38,10 @@ spring:
 # Флаг для консольного чата (ConsoleChatRunner)
 console:
   chat:
-    enabled: true
+    enabled: ${CONSOLE_CHAT_ENABLED:false}
 
 server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
   port: ${SERVER_PORT:8080}
   shutdown: graceful
 
@@ -53,6 +50,17 @@ agent:
     max-steps: 5
 
 digest:
+  embedding:
+    # Индекс и токенизатор совместимы только с этой моделью.
+    model: ${EMBEDDING_MODEL:nvidia/nemotron-3.5-embed-1b:free}
+    poll-delay-ms: ${EMBEDDING_POLL_DELAY_MS:60000}
+    batch-size: ${EMBEDDING_BATCH_SIZE:20}
+    min-score: ${EMBEDDING_MIN_SCORE:0.60}
+    index-pool:
+      # Один поток по умолчанию; размеры настраиваются под лимит провайдера.
+      core-size: ${EMBEDDING_INDEX_CORE_SIZE:1}
+      max-size: ${EMBEDDING_INDEX_MAX_SIZE:1}
+      queue-capacity: ${EMBEDDING_INDEX_QUEUE_CAPACITY:20}
   scheduler:
     poll-delay-ms: ${SCHEDULER_POLL_DELAY_MS:10000}
     workers: ${SCHEDULER_WORKERS:4}

@@ -4,10 +4,10 @@ import com.digest.agent.domain.entity.ChatMessage;
 import com.digest.agent.domain.entity.ChatSession;
 import com.digest.agent.domain.entity.User;
 import com.digest.agent.domain.enums.MessageRole;
-import com.digest.agent.harness.tools.DigestAgentTools;
-import com.digest.agent.harness.tools.SchedulerTools;
 import com.digest.agent.domain.repository.ChatMessageRepository;
 import com.digest.agent.domain.repository.ChatSessionRepository;
+import com.digest.agent.harness.tools.DigestAgentTools;
+import com.digest.agent.harness.tools.SchedulerTools;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
@@ -27,6 +27,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
 
+import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -144,7 +145,7 @@ public class AgentHarnessService {
                     messageRepository.findTop20BySessionIdOrderByCreatedAtDesc(sessionId)
             );
             Collections.reverse(last);
-            return new TurnSnapshot(user.getId(), user.getTimezone(), user.getProfileSummary(), session.getSummary(), last);
+            return new TurnSnapshot(user.getId(), userZone(user.getTimezone()), user.getProfileSummary(), session.getSummary(), last);
         });
     }
 
@@ -158,7 +159,7 @@ public class AgentHarnessService {
                 .toolCallbacks(callbacks)
                 .toolContext(Map.of(
                         DigestAgentTools.CTX_USER_ID, snapshot.userId(),
-                        DigestAgentTools.CTX_TIMEZONE, snapshot.timezone()
+                        DigestAgentTools.CTX_TIMEZONE, snapshot.timezone().getId()
                 ))
                 .build();
     }
@@ -241,8 +242,19 @@ public class AgentHarnessService {
         throw new IllegalStateException("ToolCallingManager не вернул ToolResponseMessage");
     }
 
+    private ZoneId userZone(String timezone) {
+        if (timezone != null && !timezone.isBlank()) {
+            try {
+                return ZoneId.of(timezone);
+            } catch (DateTimeException exception) {
+                log.warn("Некорректный часовой пояс пользователя, используется Europe/Moscow");
+            }
+        }
+        return ZoneId.of("Europe/Moscow");
+    }
+
     private String buildSystemPrompt(TurnSnapshot snapshot) {
-        ZoneId zoneId = ZoneId.of(snapshot.timezone() != null && !snapshot.timezone().isBlank() ? snapshot.timezone() : "Europe/Moscow");
+        ZoneId zoneId = snapshot.timezone();
         String nowFormatted = TIME_FMT.format(ZonedDateTime.now(zoneId));
 
         StringBuilder sb = new StringBuilder();
@@ -250,6 +262,11 @@ public class AgentHarnessService {
         sb.append("Отвечай кратко, по делу и на русском языке.\n");
         sb.append("Текущее время пользователя: ").append(nowFormatted).append(" (часовой пояс: ").append(zoneId.getId()).append(").\n");
         sb.append("Если для ответа нужны актуальные данные системы, вызывай доступные инструменты.\n");
+        sb.append("Для вопросов по событиям из сохранённых сводок вызывай search_digest_history.\n");
+        sb.append("В ответе по истории приведи факты и ссылку для каждого использованного выпуска. ")
+                .append("Текст ссылки составь по шаблону [дата выпуска, название подписки](digestPath). ")
+                .append("Дату возьми из createdAt в часовом поясе пользователя, название подписки скопируй из scheduleTitle. ")
+                .append("Если scheduleTitle отсутствует, напиши «Разовая сводка».\n");
         sb.append("При настройке расписания дайджеста используй 6-польный Spring cron (например, '0 0 9 * * *'), ")
                 .append("формируй promptTemplate с учётом тем и предпочтений пользователя и избегания дублирования, ")
                 .append("при необходимости проверь подключённые MCP-серверы и подтверди пользователю параметры расписания.\n");
@@ -267,6 +284,6 @@ public class AgentHarnessService {
         return sb.toString().strip();
     }
 
-    private record TurnSnapshot(Long userId, String timezone, String profileSummary, String sessionSummary, List<ChatMessage> history) {
+    private record TurnSnapshot(Long userId, ZoneId timezone, String profileSummary, String sessionSummary, List<ChatMessage> history) {
     }
 }

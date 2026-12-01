@@ -1,11 +1,10 @@
 package com.digest.agent.scheduler;
 
-import com.digest.agent.domain.entity.Digest;
 import com.digest.agent.domain.entity.Schedule;
 import com.digest.agent.domain.enums.McpStatus;
-import com.digest.agent.domain.repository.DigestRepository;
 import com.digest.agent.harness.AgentHarnessService;
 import com.digest.agent.mcp.McpSourceClient;
+import com.digest.agent.service.DigestService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -23,19 +22,14 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class DigestScheduleTask implements ScheduleTask {
     private final AgentHarnessService harness;
-    private final DigestRepository digestRepository;
+    private final DigestService digestService;
     private final McpSourceClient client;
     private final ObjectMapper json;
 
     @Override
     public void execute(Schedule schedule) {
         String content = generate(schedule);
-        digestRepository.save(Digest.builder()
-                .schedule(schedule)
-                .user(schedule.getUser())
-                .title(schedule.getTitle())
-                .content(content)
-                .build());
+        digestService.save(schedule.getUser(), schedule, schedule.getTitle(), content);
     }
 
     private String generate(Schedule schedule) {

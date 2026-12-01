@@ -1,0 +1,55 @@
+package com.digest.agent.embedding;
+
+import com.digest.agent.domain.entity.DigestChunk;
+import com.digest.agent.domain.exception.EmbeddingOperationException;
+import com.digest.agent.domain.repository.DigestChunkRepository;
+import com.digest.agent.embedding.HistoryResponse.Match;
+import com.digest.agent.embedding.HistoryResponse.Result;
+import com.digest.agent.embedding.HistoryResponse.Status;
+import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.TransientDataAccessException;
+import org.springframework.stereotype.Service;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class DigestHistoryService {
+
+    private static final String PARTIAL_MESSAGE = "Часть сводок за этот период пока недоступна для поиска.";
+
+    private final OpenRouterEmbeddingClient embeddingClient;
+    private final EmbeddingText embeddingText;
+    private final DigestChunkRepository chunkRepository;
+
+    public Result search(Long userId, ZoneId zone, String query, LocalDate from, LocalDate until) {
+        try {
+            String input = EmbeddingText.QUERY_PREFIX + query;
+            String vector = DigestChunk.toVectorLiteral(embeddingClient.embed(List.of(input)).getFirst());
+            var result = chunkRepository.search(userId, startOfDay(from, zone), startOfDay(until, zone),
+                    vector);
+            List<Match> matches = result.matches().stream()
+                    .map(match -> new Match(match.digestId(),
+                            match.title(), match.createdAt(), match.chunkIndex(), match.text(), match.score(),
+                            match.scheduleId(), match.scheduleTitle()))
+                    .toList();
+            return new Result(result.partial() ? Status.PARTIAL : Status.OK, from, until, matches,
+                    result.partial() ? PARTIAL_MESSAGE : null);
+        } catch (DataAccessException exception) {
+            throw new EmbeddingOperationException(EmbeddingOperationException.Code.STORAGE_ERROR, "STORAGE_ERROR",
+                    exception instanceof TransientDataAccessException, false, exception);
+        }
+    }
+
+    public boolean isValidQuery(String query) {
+        return query != null && !query.isBlank() && embeddingText.countTokens(query) <= EmbeddingText.CHUNK_TOKENS;
+    }
+
+    private Instant startOfDay(LocalDate date, ZoneId zone) {
+        return date == null ? null : date.atStartOfDay(zone).toInstant();
+    }
+}
