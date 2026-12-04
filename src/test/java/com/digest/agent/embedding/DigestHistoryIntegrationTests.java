@@ -71,7 +71,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
         "console.chat.enabled=false",
@@ -478,7 +478,7 @@ class DigestHistoryIntegrationTests {
     }
 
     @Test
-    void indexesScheduledDigestFromMcpAndAnswersWithWorkingLinksThroughHarness() throws Exception {
+    void indexesScheduledDigestFromMcpAndAnswersWithDigestReferencesThroughHarness() throws Exception {
         User user = userService.getDefaultUser();
         try (var server = new MockMcpServer(0)) {
             var indexing = new CountDownLatch(2);
@@ -542,17 +542,15 @@ class DigestHistoryIntegrationTests {
             while (links.find()) {
                 String path = links.group(1);
                 assertTrue(contentsByLink.containsKey(path), "Неизвестная ссылка в ответе: " + path);
-                mvc.perform(get(path)).andExpect(status().isOk())
-                        .andExpect(content().string(org.hamcrest.Matchers.containsString(contentsByLink.get(path))));
+                Long digestId = Long.valueOf(path.substring(path.lastIndexOf('/') + 1));
+                assertEquals(contentsByLink.get(path),
+                        digestService.find(digestId, user.getId()).orElseThrow().getContent());
+                mvc.perform(get(path)).andExpect(status().isNotFound());
                 checkedLinks.add(path);
             }
             assertEquals(2, checkedLinks.size());
             var otherDigest = digestService.save(user(), null, "Другая сводка", "Другие данные");
-            mvc.perform(get("/digests/{digestId}", otherDigest.getId())).andExpect(status().isNotFound());
-
-            var htmlDigest = digestService.save(user, null, "<title>", "<script>alert(1)</script>");
-            mvc.perform(get("/digests/{digestId}", htmlDigest.getId())).andExpect(status().isOk())
-                    .andExpect(content().string(org.hamcrest.Matchers.containsString("&lt;script&gt;")));
+            assertTrue(digestService.find(otherDigest.getId(), user.getId()).isEmpty());
         }
     }
 

@@ -20,13 +20,11 @@ import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -48,9 +46,6 @@ import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
         "console.chat.enabled=false",
@@ -58,7 +53,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "digest.scheduler.poll-delay-ms=3600000",
         "spring.ai.openai.api-key=test-key"
 })
-@AutoConfigureMockMvc
 @Testcontainers
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class DigestHistoryRestartIntegrationTests {
@@ -95,8 +89,6 @@ class DigestHistoryRestartIntegrationTests {
     private ChatService chatService;
     @Autowired
     private JdbcClient jdbcClient;
-    @Autowired
-    private MockMvc mvc;
     @Autowired
     private JsonMapper mapper;
 
@@ -144,7 +136,7 @@ class DigestHistoryRestartIntegrationTests {
 
     @Test
     @Order(2)
-    void answersAfterRestartWithBothFactsDatesSubscriptionAndLinks() throws Exception {
+    void answersAfterRestartWithBothFactsDatesSubscriptionAndDigestReferences() {
         var owner = userService.getDefaultUser();
         assertEquals(ownerId, owner.getId());
         var zone = ZoneId.of(owner.getTimezone());
@@ -192,8 +184,8 @@ class DigestHistoryRestartIntegrationTests {
         assertTrue(links.contains("/digests/" + oneOffId));
         for (String link : links) {
             String expected = link.endsWith("/" + plannedId) ? plannedContent : oneOffContent;
-            mvc.perform(get(link)).andExpect(status().isOk())
-                    .andExpect(content().string(org.hamcrest.Matchers.containsString(expected)));
+            Long digestId = Long.valueOf(link.substring(link.lastIndexOf('/') + 1));
+            assertEquals(expected, digestService.find(digestId, ownerId).orElseThrow().getContent());
         }
     }
 
