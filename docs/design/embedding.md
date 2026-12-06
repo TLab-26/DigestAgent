@@ -23,7 +23,9 @@ Embedding индексирует сохранённые сводки и ищет
 
 В `SchedulerRunner.run` вызывается `DigestScheduleTask.execute(schedule)` внутри транзакции. Генератор передаёт готовую плановую сводку в `DigestService.save`. Разовая сводка использует ту же операцию сохранения в своей транзакции. [SchedulerRunner](../../src/main/java/com/digest/agent/scheduler/SchedulerRunner.java), [DigestService](../../src/main/java/com/digest/agent/service/DigestService.java).
 
-Общая операция вызывает `DigestRepository.save(digest)` и при сохранении новой сводки или изменении текста регистрирует действие `afterCommit`. После коммита оно отправляет в пул задачу с `digestId` и `userId`. Для плановой сводки это коммит транзакции `SchedulerRunner.run`. Сервис индексации читает сводку в фоновом потоке и проверяет, есть ли текст для индексации. Пользователь может открыть сводку сразу после сохранения. [DigestRepository](../../src/main/java/com/digest/agent/domain/repository/DigestRepository.java), [Spring afterCommit](https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/transaction/support/TransactionSynchronization.html#afterCommit()).
+При создании сводки или изменении её текста система сначала сохраняет данные в БД. После успешного завершения транзакции (`afterCommit`) она передаёт ID сводки и пользователя фоновому индексатору. Индексатор читает сохранённый текст и готовит его для поиска по истории.
+
+Для чтения полного текста индекс не нужен. `DigestService.find` возвращает сохранённую сводку сразу после завершения транзакции, даже если индекс ещё не готов. [Сохранение и чтение сводки](../../src/main/java/com/digest/agent/service/DigestService.java), [индексация](../../src/main/java/com/digest/agent/embedding/DigestIndexService.java).
 
 В одном экземпляре DigestAgent приложение перед вызовом `execute` добавляет `digestId` в набор ожидающих и выполняющихся задач. Если ID уже есть в наборе, достаточно текущей задачи. Приложение убирает ID после завершения задачи или отказа пула. Если пул отклонил задачу в `afterCommit`, сводка остаётся сохранённой, а индексацию повторит фоновая проверка. `SchedulerWorker` использует такой же подход для `scheduleId`. [SchedulerWorker](../../src/main/java/com/digest/agent/scheduler/SchedulerWorker.java).
 
@@ -122,7 +124,7 @@ Embedding индексирует сохранённые сводки и ищет
 | Поле | Тип | Описание |
 |---|---|---|
 | `digestId` | Целое число | ID сводки |
-| `digestPath` | Строка | Путь `/digests/{digestId}` для открытия сводки в веб-интерфейсе. Его строит DigestAgent. |
+| `digestPath` | Строка | Путь `/digests/{digestId}` для ссылки на сводку. Его строит DigestAgent. Веб-интерфейс для открытия сводки ещё не реализован. |
 | `title` | Строка | Название сводки |
 | `createdAt` | Строка ISO 8601 | Момент создания сводки в UTC |
 | `chunkIndex` | Целое число | Номер фрагмента в сводке, начиная с нуля |
@@ -133,9 +135,11 @@ Embedding индексирует сохранённые сводки и ищет
 
 ### Ссылка на сводку в чате
 
-Модель вставляет `matches[].digestPath` в Markdown-ссылку и указывает дату выпуска в часовом поясе пользователя. Например, из `digestId: 42` и `digestPath: "/digests/42"` получается `[Сводка от 24 ноября](/digests/42)`. `AgentHarnessService` сохраняет ответ как текст. Консоль показывает его при открытии сохранённого чата. Страница `/digests/{digestId}` открывается в браузере на локальном адресе приложения. Для PoC маршрут использует того же пользователя по умолчанию, что и консоль. Для чужого и отсутствующего выпуска сервер возвращает `404`. [AgentHarnessService](../../src/main/java/com/digest/agent/harness/AgentHarnessService.java), [DigestController](../../src/main/java/com/digest/agent/web/DigestController.java).
+Модель вставляет `matches[].digestPath` в Markdown-ссылку и указывает дату выпуска в часовом поясе пользователя. Например, из `digestId: 42` и `digestPath: "/digests/42"` получается `[Сводка от 24 ноября](/digests/42)`. `AgentHarnessService` сохраняет ответ как текст. Консоль показывает его при открытии сохранённого чата. [AgentHarnessService](../../src/main/java/com/digest/agent/harness/AgentHarnessService.java).
 
-При проверке полного сценария перезагружают чат, открывают ссылку из сохранённого ответа и сверяют ID открытой сводки с `matches[].digestId`.
+Бэкенд не обслуживает HTML-страницу `/digests/{digestId}`. До реализации фронтенда переход по этому пути на адресе бэкенда возвращает `404`. Поиск продолжает возвращать `digestPath`, а сохранённые ответы сохраняют ссылки на выпуски. Открытие выпуска относится к задачам [№ 91 «Сделать API сводок»](https://github.com/TLab-26/DigestAgent/issues/91) и [№ 95 «Сделать страницу сводок»](https://github.com/TLab-26/DigestAgent/issues/95).
+
+Текущие интеграционные проверки восстанавливают сохранённый чат, сверяют ID в ссылках с найденными сводками и читают их содержимое через `DigestService.find`. Новый HTTP API, получение плановых выпусков в исходном диалоге и маршрут фронтенда определены в [контракте фронтенда и бэкенда](frontend-backend-api.md). Проверка перехода из чата в страницу выпуска через браузер относится к [задаче № 98 по интеграции фронтенда и бэкенда](https://github.com/TLab-26/DigestAgent/issues/98).
 
 ### Ошибки поиска
 
