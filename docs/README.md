@@ -8,6 +8,7 @@
 - Проектирование
   - [Схема базы данных](design/database-schema.md)
   - [Консольный чат](design/agent-harness.md)
+  - [Контракт фронтенда и бэкенда](design/frontend-backend-api.md)
   - [Embedding: сохранение сводок и поиск по истории](design/embedding.md)
 - Гайды
   - [Создание и оформление задачи](guides/new_task.md)
