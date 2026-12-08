@@ -181,7 +181,7 @@ class MockMcpHandler(BaseHTTPRequestHandler):
         prefix = "/mcp/"
         if not path.startswith(prefix):
             return None
-        source = path[len(prefix):]
+        source = path[len(prefix):].removesuffix("/")
         return source if source in self.server.datasets else None
 
     def _discard_body(self) -> None:
@@ -253,7 +253,7 @@ class MockMcpHandler(BaseHTTPRequestHandler):
     def _send_json(self, payload: dict) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(200)
-        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -266,7 +266,7 @@ class MockMcpHandler(BaseHTTPRequestHandler):
     def _send_not_found(self) -> None:
         body = b'{"error":"Unknown MCP endpoint"}'
         self.send_response(404)
-        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -274,10 +274,16 @@ class MockMcpHandler(BaseHTTPRequestHandler):
 
 class MockMcpServer(ThreadingHTTPServer):
     daemon_threads = True
+    request_queue_size = 128
 
     def __init__(self, address: tuple[str, int], datasets: dict[str, list[dict]]):
         super().__init__(address, MockMcpHandler)
         self.datasets = datasets
+
+    def handle_error(self, request: object, client_address: object) -> None:
+        if isinstance(sys.exc_info()[1], (ConnectionResetError, BrokenPipeError)):
+            return
+        super().handle_error(request, client_address)
 
 
 def port_number(value: str) -> int:

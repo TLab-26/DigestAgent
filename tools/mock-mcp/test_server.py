@@ -3,8 +3,11 @@
 
 from __future__ import annotations
 
+import contextlib
 import http.client
+import io
 import json
+import socket
 import threading
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -68,6 +71,9 @@ class MockMcpServerTests(unittest.TestCase):
         )
 
         self.assertEqual(status, 200)
+        self.assertEqual(
+            headers["content-type"], "application/json; charset=utf-8"
+        )
         self.assertNotIn("mcp-session-id", headers)
         result = response["result"]
         self.assertEqual(result["protocolVersion"], "2025-06-18")
@@ -98,12 +104,22 @@ class MockMcpServerTests(unittest.TestCase):
         self.assertEqual(status, 200)
         result = response["result"]
         self.assertNotIn("isError", result)
+        self.assertNotIn("structuredContent", result)
         records = json.loads(result["content"][0]["text"])
+        expected = [
+            record for record in self.datasets["news"]
+            if record["date"] in ("-6h", "-12h")
+        ]
         self.assertEqual(
-            [record["title"] for record in records],
             [
-                "Настроили деплой сайта на внешний хостинг",
-                "Запустили ночную проверку метрик модели",
+                {key: value for key, value in record.items()
+                 if key not in ("date", "updatedAt")}
+                for record in records
+            ],
+            [
+                {key: value for key, value in record.items()
+                 if key not in ("date", "updatedAt")}
+                for record in expected
             ],
         )
         for record in records:
@@ -146,6 +162,15 @@ class MockMcpServerTests(unittest.TestCase):
 
         records = json.loads(response["result"]["content"][0]["text"])
         self.assertGreater(len(records), 0)
+        expected = {
+            key: value for key, value in self.datasets["mail"][0].items()
+            if key not in ("date", "updatedAt")
+        }
+        actual = {
+            key: value for key, value in records[0].items()
+            if key not in ("date", "updatedAt")
+        }
+        self.assertEqual(actual, expected)
         for record in records:
             self.assertIn("subject", record)
             self.assertIn("from", record)
@@ -219,6 +244,46 @@ class MockMcpServerTests(unittest.TestCase):
 
         self.assertEqual(first["date"], "2026-01-01T10:00:00+00:00")
         self.assertEqual(second["date"], "2026-01-01T11:00:00+00:00")
+
+    def test_parallel_requests_are_served(self) -> None:
+        errors: list[Exception] = []
+
+        def worker() -> None:
+            try:
+                for _ in range(5):
+                    status, _, response = self.rpc("/mcp/news", "ping")
+                    if status != 200 or "result" not in response:
+                        errors.append(
+                            AssertionError(f"unexpected response: {status} {response}")
+                        )
+            except Exception as error:
+                errors.append(error)
+
+        threads = [threading.Thread(target=worker) for _ in range(20)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+
+        self.assertEqual(errors, [])
+
+    def test_occupied_port_reports_clear_error(self) -> None:
+        with socket.socket() as listener:
+            listener.bind((server.HOST, 0))
+            listener.listen()
+            port = listener.getsockname()[1]
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                code = server.main(["--port", str(port)])
+
+        self.assertEqual(code, 1)
+        self.assertIn("уже занят", stderr.getvalue())
+
+    def test_endpoint_accepts_trailing_slash(self) -> None:
+        status, _, response = self.rpc("/mcp/jira/", "initialize")
+
+        self.assertEqual(status, 200)
+        self.assertEqual(response["result"]["serverInfo"]["name"], "mock-jira")
 
 
 if __name__ == "__main__":
