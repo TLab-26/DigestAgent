@@ -1,64 +1,20 @@
 #!/usr/bin/env python3
-"""Проверки локального мок-MCP-сервера."""
+"""Проверки HTTP-контракта мок-MCP-сервера."""
 
 from __future__ import annotations
 
-import contextlib
-import http.client
-import io
 import json
-import socket
 import threading
 import unittest
 from datetime import datetime, timedelta, timezone
 
-import server
+from mock_mcp.config import Settings
+from mock_mcp.data import load_datasets
+from mock_mcp.server import MockMcpServer
+from tests.support import ServerTestCase
 
 
-class MockMcpServerTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.datasets = server.load_datasets()
-        cls.server = server.MockMcpServer((server.HOST, 0), cls.datasets)
-        cls.port = cls.server.server_address[1]
-        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
-        cls.thread.start()
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        cls.server.shutdown()
-        cls.server.server_close()
-        cls.thread.join(timeout=5)
-
-    def post(self, path: str, payload: object) -> tuple[int, dict, bytes]:
-        body = json.dumps(payload).encode("utf-8")
-        connection = http.client.HTTPConnection(server.HOST, self.port, timeout=5)
-        try:
-            connection.request(
-                "POST",
-                path,
-                body=body,
-                headers={"Content-Type": "application/json"},
-            )
-            response = connection.getresponse()
-            headers = {name.lower(): value for name, value in response.getheaders()}
-            return response.status, headers, response.read()
-        finally:
-            connection.close()
-
-    def rpc(
-        self,
-        path: str,
-        method: str,
-        params: object = None,
-        request_id: object = 1,
-    ) -> tuple[int, dict, dict]:
-        payload = {"jsonrpc": "2.0", "id": request_id, "method": method}
-        if params is not None:
-            payload["params"] = params
-        status, headers, body = self.post(path, payload)
-        return status, headers, json.loads(body)
-
+class MockMcpServerTests(ServerTestCase):
     def test_initialize_returns_protocol_and_capabilities(self) -> None:
         status, headers, response = self.rpc(
             "/mcp/news",
@@ -107,18 +63,25 @@ class MockMcpServerTests(unittest.TestCase):
         self.assertNotIn("structuredContent", result)
         records = json.loads(result["content"][0]["text"])
         expected = [
-            record for record in self.datasets["news"]
+            record
+            for record in self.datasets["news"]
             if record["date"] in ("-6h", "-12h")
         ]
         self.assertEqual(
             [
-                {key: value for key, value in record.items()
-                 if key not in ("date", "updatedAt")}
+                {
+                    key: value
+                    for key, value in record.items()
+                    if key not in ("date", "updatedAt")
+                }
                 for record in records
             ],
             [
-                {key: value for key, value in record.items()
-                 if key not in ("date", "updatedAt")}
+                {
+                    key: value
+                    for key, value in record.items()
+                    if key not in ("date", "updatedAt")
+                }
                 for record in expected
             ],
         )
@@ -163,11 +126,13 @@ class MockMcpServerTests(unittest.TestCase):
         records = json.loads(response["result"]["content"][0]["text"])
         self.assertGreater(len(records), 0)
         expected = {
-            key: value for key, value in self.datasets["mail"][0].items()
+            key: value
+            for key, value in self.datasets["mail"][0].items()
             if key not in ("date", "updatedAt")
         }
         actual = {
-            key: value for key, value in records[0].items()
+            key: value
+            for key, value in records[0].items()
             if key not in ("date", "updatedAt")
         }
         self.assertEqual(actual, expected)
@@ -224,27 +189,6 @@ class MockMcpServerTests(unittest.TestCase):
             self.assertEqual(response["id"], request_id)
             self.assertIs(type(response["id"]), type(request_id))
 
-    def test_period_boundaries_are_inclusive(self) -> None:
-        now = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
-        updates = [{"title": "entry", "date": "-2h", "updatedAt": "-2h"}]
-        start = now - timedelta(hours=2)
-
-        selected = server.select_updates(updates, start, start, now)
-
-        self.assertEqual(len(selected), 1)
-
-    def test_dates_are_recalculated_for_each_request(self) -> None:
-        record = {"date": "-2h", "updatedAt": "-2h"}
-        first = server.render_record(
-            record, datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
-        )
-        second = server.render_record(
-            record, datetime(2026, 1, 1, 13, tzinfo=timezone.utc)
-        )
-
-        self.assertEqual(first["date"], "2026-01-01T10:00:00+00:00")
-        self.assertEqual(second["date"], "2026-01-01T11:00:00+00:00")
-
     def test_parallel_requests_are_served(self) -> None:
         errors: list[Exception] = []
 
@@ -267,23 +211,61 @@ class MockMcpServerTests(unittest.TestCase):
 
         self.assertEqual(errors, [])
 
-    def test_occupied_port_reports_clear_error(self) -> None:
-        with socket.socket() as listener:
-            listener.bind((server.HOST, 0))
-            listener.listen()
-            port = listener.getsockname()[1]
-            stderr = io.StringIO()
-            with contextlib.redirect_stderr(stderr):
-                code = server.main(["--port", str(port)])
-
-        self.assertEqual(code, 1)
-        self.assertIn("уже занят", stderr.getvalue())
-
     def test_endpoint_accepts_trailing_slash(self) -> None:
         status, _, response = self.rpc("/mcp/jira/", "initialize")
 
         self.assertEqual(status, 200)
         self.assertEqual(response["result"]["serverInfo"]["name"], "mock-jira")
+
+    def test_custom_settings_are_used_by_server(self) -> None:
+        settings = Settings.from_env(
+            {
+                "MOCK_MCP_SOURCES": "news",
+                "MOCK_MCP_PROTOCOL_VERSION": "2025-03-26",
+                "MOCK_MCP_SERVER_VERSION": "9.9.9",
+                "MOCK_MCP_TOOL_NAME": "fetch_news",
+            }
+        )
+        temporary = MockMcpServer(
+            (settings.host, 0), load_datasets(settings), settings
+        )
+        port = temporary.server_address[1]
+        thread = threading.Thread(target=temporary.serve_forever, daemon=True)
+        thread.start()
+        try:
+            _, headers, response = self.rpc("/mcp/news", "initialize", port=port)
+            self.assertEqual(headers["server"], "MockMcp/9.9.9")
+            self.assertEqual(response["result"]["protocolVersion"], "2025-03-26")
+            self.assertEqual(response["result"]["serverInfo"]["version"], "9.9.9")
+
+            _, _, response = self.rpc("/mcp/news", "tools/list", port=port)
+            tools = response["result"]["tools"]
+            self.assertEqual([tool["name"] for tool in tools], ["fetch_news"])
+
+            now = datetime.now(timezone.utc)
+            arguments = {
+                "from": (now - timedelta(hours=13)).isoformat(),
+                "to": now.isoformat(),
+            }
+            _, _, response = self.rpc(
+                "/mcp/news",
+                "tools/call",
+                {"name": "fetch_news", "arguments": arguments},
+                port=port,
+            )
+            self.assertNotIn("isError", response["result"])
+
+            _, _, response = self.rpc(
+                "/mcp/news",
+                "tools/call",
+                {"name": "list_updates", "arguments": arguments},
+                port=port,
+            )
+            self.assertEqual(response["error"]["code"], -32602)
+        finally:
+            temporary.shutdown()
+            temporary.server_close()
+            thread.join(timeout=5)
 
 
 if __name__ == "__main__":

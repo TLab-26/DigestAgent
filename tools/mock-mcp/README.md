@@ -1,20 +1,32 @@
 # Мок-MCP-сервер
 
-`tools/mock-mcp/server.py` запускает один процесс с шестью MCP-эндпоинтами. Сервер отдаёт наборы из [`docs/mock-data`](../../docs/mock-data/README.md), поэтому регистрацию источника, вызов `list_updates` и сбор сводки можно проверить без реальных корпоративных каналов.
+Пакет `mock_mcp` запускает один процесс с MCP-эндпоинтами (по умолчанию их шесть). Сервер отдаёт наборы из [`docs/mock-data`](../../docs/mock-data/README.md), поэтому регистрацию источника, вызов `list_updates` и сбор сводки можно проверить без реальных корпоративных каналов.
 
 ## Требования
 
 Нужен Python 3.11 или новее. Сторонние пакеты не используются.
 
+## Структура
+
+- `mock_mcp/config.py` — настройки и проверка переменных окружения.
+- `mock_mcp/dates.py` — разбор относительных и абсолютных дат.
+- `mock_mcp/data.py` — загрузка наборов и выборка записей.
+- `mock_mcp/protocol.py` — ответы MCP `initialize`, `tools/list` и `tools/call`.
+- `mock_mcp/server.py` — HTTP-транспорт и класс `MockMcpServer`.
+- `mock_mcp/cli.py` — аргументы командной строки и запуск.
+- `mock_mcp/__main__.py` — запуск через `python -m mock_mcp`.
+- `tests/` — тесты настроек, данных, CLI и HTTP-контракта.
+
 ## Запуск
 
-Команды из этой инструкции выполняем из корня репозитория.
+Запуск выполняем из каталога `tools/mock-mcp`:
 
 ```bash
-python3 tools/mock-mcp/server.py
+cd tools/mock-mcp
+python3 -m mock_mcp
 ```
 
-Сервер слушает `127.0.0.1:8091` и печатает шесть адресов:
+По умолчанию сервер слушает `127.0.0.1:8091` и печатает адреса источников:
 
 ```text
 http://127.0.0.1:8091/mcp/news
@@ -28,10 +40,42 @@ http://127.0.0.1:8091/mcp/english
 Другой порт указываем через `--port`:
 
 ```bash
-python3 tools/mock-mcp/server.py --port 8092
+python3 -m mock_mcp --port 8092
 ```
 
-Если порт занят, сервер завершается с кодом 1 и сообщением о занятом порте. Наборы читаются один раз при старте. После правки JSON-файлов сервер нужно перезапустить, чтобы он увидел изменения.
+Если порт занят, сервер завершается с кодом 1 и сообщением о занятом порте; другой порт задаётся через `--port` или `MOCK_MCP_PORT`. Наборы читаются один раз при старте. После правки JSON-файлов сервер нужно перезапустить, чтобы он увидел изменения.
+
+## Настройки
+
+Параметры читаются из переменных окружения при старте. Незаданная переменная получает значение по умолчанию.
+
+| Переменная | По умолчанию | Назначение |
+|---|---|---|
+| `MOCK_MCP_HOST` | `127.0.0.1` | Адрес прослушивания. |
+| `MOCK_MCP_PORT` | `8091` | Порт. `--port` приоритетнее переменной. |
+| `MOCK_MCP_PROTOCOL_VERSION` | `2025-06-18` | Версия протокола в ответе `initialize`. |
+| `MOCK_MCP_SERVER_VERSION` | `1.0.0` | Версия в `serverInfo`. |
+| `MOCK_MCP_SOURCES` | `news,jira,ci,mail,jobs,english` | Источники через запятую. Задают эндпоинты и файлы наборов. |
+| `MOCK_MCP_DATA_DIR` | `docs/mock-data` | Каталог с JSON-наборами. Относительный путь считается от текущего каталога. |
+| `MOCK_MCP_TOOL_NAME` | `list_updates` | Имя инструмента в `tools/list` и `tools/call`. |
+| `MOCK_MCP_SHIFT_PATTERN` | `^-(\d+)([mhd])$` | Регулярное выражение относительной даты. Ровно две группы: число и единица. |
+| `MOCK_MCP_SHIFT_UNITS` | `{"m":"minutes","h":"hours","d":"days"}` | JSON-объект: единица и параметр `timedelta`. |
+
+Пример запуска на другом порту с двумя источниками:
+
+```bash
+MOCK_MCP_PORT=8092 MOCK_MCP_SOURCES=news,jira python3 -m mock_mcp
+```
+
+Пример своего формата относительных дат:
+
+```bash
+MOCK_MCP_SHIFT_PATTERN='^-(\d+)([smhd])$' \
+MOCK_MCP_SHIFT_UNITS='{"s":"seconds","m":"minutes","h":"hours","d":"days"}' \
+python3 -m mock_mcp
+```
+
+Для `MOCK_MCP_SHIFT_UNITS` доступны параметры `timedelta`: `days`, `seconds`, `microseconds`, `milliseconds`, `minutes`, `hours`, `weeks`. Если значение переменной неверно, сервер завершается с кодом 1 и сообщением об ошибке.
 
 ## Эндпоинты
 
@@ -44,13 +88,15 @@ python3 tools/mock-mcp/server.py --port 8092
 | `/mcp/jobs` | `docs/mock-data/jobs.json` |
 | `/mcp/english` | `docs/mock-data/english.json` |
 
+Таблица соответствует набору по умолчанию. `MOCK_MCP_SOURCES` заменяет список эндпоинтов и файлов.
+
 ## Контракт
 
 Сервер принимает POST-запросы JSON-RPC 2.0 и отвечает в `application/json` без SSE. Один процесс обслуживает запросы в нескольких потоках.
 
-`initialize` возвращает `protocolVersion` `2025-06-18`, `capabilities.tools` и `serverInfo` с именем `mock-<источник>`. Сервер не выдаёт `Mcp-Session-Id` и не проверяет заголовок `MCP-Protocol-Version`.
+`initialize` возвращает `protocolVersion` из `MOCK_MCP_PROTOCOL_VERSION` (по умолчанию `2025-06-18`), `capabilities.tools` и `serverInfo` с именем `mock-<источник>` и версией из `MOCK_MCP_SERVER_VERSION`. Сервер не выдаёт `Mcp-Session-Id` и не проверяет заголовок `MCP-Protocol-Version`.
 
-`tools/list` возвращает один инструмент `list_updates` с полями `from` и `to` в схеме. `tools/call` принимает эти даты в ISO-8601 и возвращает один элемент `content` с типом `text`. В его поле `text` лежит JSON-массив записей в порядке файла. `structuredContent` не заполняется.
+`tools/list` возвращает один инструмент с именем из `MOCK_MCP_TOOL_NAME` (по умолчанию `list_updates`) и полями `from` и `to` в схеме. `tools/call` принимает эти даты в ISO-8601 и возвращает один элемент `content` с типом `text`. В его поле `text` лежит JSON-массив записей в порядке файла. `structuredContent` не заполняется.
 
 Границы `from` и `to` включительные. Поля `date` и `updatedAt` пересчитываются от текущего момента UTC при каждом запросе и выводятся в ISO-8601 с часовым поясом. Почта сохраняет поля `subject`, `from`, `to` и не получает `title`.
 
@@ -164,8 +210,10 @@ PY
 
 ## Тесты
 
+Тесты запускаем из корня репозитория:
+
 ```bash
-python3 -m unittest discover -s tools/mock-mcp
+python3 -m unittest discover -s tools/mock-mcp/tests -t tools/mock-mcp
 ```
 
-Тесты поднимают сервер на свободном порту и проверяют инициализацию, список инструментов, периоды, почту, ошибки, уведомления и эхо `id`.
+Тесты поднимают сервер на свободном порту и проверяют настройки, загрузку данных, CLI, инициализацию, список инструментов, периоды, почту, ошибки, уведомления и эхо `id`.
