@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Any, TypeAlias
 
 from .config import Settings
-from .dates import format_instant, parse_shift
+from .dates import Instant, format_instant, parse_shift
 
 Update: TypeAlias = dict[str, Any]
 Dataset: TypeAlias = list[Update]
@@ -57,15 +57,15 @@ def render_record(record: Update, now: datetime, settings: Settings) -> Update:
 
 def select_updates(
     updates: Dataset,
-    start: datetime,
-    end: datetime,
+    start: Instant,
+    end: Instant,
     now: datetime,
     settings: Settings,
 ) -> Dataset:
     """Возвращает записи, попавшие в период включительно."""
     selected: Dataset = []
     for record in updates:
-        moment = now + parse_shift(record["date"], settings)
+        moment = Instant.from_datetime(now + parse_shift(record["date"], settings))
         if start <= moment <= end:
             selected.append(render_record(record, now, settings))
     return selected

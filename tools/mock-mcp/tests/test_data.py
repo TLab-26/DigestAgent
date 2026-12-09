@@ -11,6 +11,7 @@ from pathlib import Path
 
 from mock_mcp.config import Settings
 from mock_mcp.data import load_datasets, render_record, select_updates
+from mock_mcp.dates import Instant
 
 
 class DataTests(unittest.TestCase):
@@ -22,7 +23,13 @@ class DataTests(unittest.TestCase):
         updates = [{"title": "entry", "date": "-2h", "updatedAt": "-2h"}]
         start = now - timedelta(hours=2)
 
-        selected = select_updates(updates, start, start, now, self.settings)
+        selected = select_updates(
+            updates,
+            Instant.from_datetime(start),
+            Instant.from_datetime(start),
+            now,
+            self.settings,
+        )
 
         self.assertEqual(len(selected), 1)
 
