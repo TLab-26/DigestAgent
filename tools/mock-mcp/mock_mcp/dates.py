@@ -47,4 +47,4 @@ def parse_instant(value: object, field: str) -> datetime:
 
 def format_instant(value: datetime) -> str:
     """Форматирует дату в ISO-8601 с часовым поясом UTC."""
-    return value.astimezone(timezone.utc).replace(microsecond=0).isoformat()
+    return value.astimezone(timezone.utc).isoformat()

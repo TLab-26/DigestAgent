@@ -35,11 +35,14 @@ class MockMcpHandler(BaseHTTPRequestHandler):
         payload = self._read_payload()
         if payload is None:
             return
+        if not self._is_valid_request(payload):
+            self._send_rpc_error(None, -32600, "Invalid Request")
+            return
         if "id" not in payload:
             self._send_empty(202)
             return
         request_id = payload["id"]
-        method = payload.get("method")
+        method = payload["method"]
         if method == "initialize":
             self._send_result(
                 request_id, initialize_result(source, self.app.settings)
@@ -114,6 +117,18 @@ class MockMcpHandler(BaseHTTPRequestHandler):
             self._send_rpc_error(None, -32600, "Invalid Request")
             return None
         return payload
+
+    @staticmethod
+    def _is_valid_request(payload: dict) -> bool:
+        if payload.get("jsonrpc") != "2.0":
+            return False
+        if not isinstance(payload.get("method"), str):
+            return False
+        if "id" in payload:
+            request_id = payload["id"]
+            if isinstance(request_id, bool) or not isinstance(request_id, (str, int)):
+                return False
+        return True
 
     def _send_result(self, request_id: object, result: dict) -> None:
         self._send_json({"jsonrpc": "2.0", "id": request_id, "result": result})

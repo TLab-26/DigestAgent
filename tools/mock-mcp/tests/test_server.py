@@ -180,6 +180,62 @@ class MockMcpServerTests(ServerTestCase):
         self.assertEqual(status, 202)
         self.assertEqual(body, b"")
 
+    def test_empty_object_is_invalid_request(self) -> None:
+        status, _, body = self.post("/mcp/news", {})
+        response = json.loads(body)
+
+        self.assertEqual(status, 200)
+        self.assertEqual(response["error"]["code"], -32600)
+        self.assertIsNone(response["id"])
+
+    def test_missing_jsonrpc_version_is_invalid_request(self) -> None:
+        status, _, body = self.post(
+            "/mcp/news", {"id": 1, "method": "initialize"}
+        )
+        response = json.loads(body)
+
+        self.assertEqual(status, 200)
+        self.assertEqual(response["error"]["code"], -32600)
+        self.assertIsNone(response["id"])
+
+    def test_wrong_jsonrpc_version_is_invalid_request(self) -> None:
+        status, _, body = self.post(
+            "/mcp/news",
+            {"jsonrpc": "1.0", "id": 1, "method": "initialize"},
+        )
+        response = json.loads(body)
+
+        self.assertEqual(status, 200)
+        self.assertEqual(response["error"]["code"], -32600)
+        self.assertIsNone(response["id"])
+
+    def test_non_string_method_is_invalid_request(self) -> None:
+        status, _, body = self.post(
+            "/mcp/news", {"jsonrpc": "2.0", "id": 1, "method": 42}
+        )
+        response = json.loads(body)
+
+        self.assertEqual(status, 200)
+        self.assertEqual(response["error"]["code"], -32600)
+        self.assertIsNone(response["id"])
+
+    def test_invalid_request_id_types_are_rejected(self) -> None:
+        for request_id in (True, 1.5, None, [], {}):
+            with self.subTest(request_id=request_id):
+                status, _, body = self.post(
+                    "/mcp/news",
+                    {
+                        "jsonrpc": "2.0",
+                        "id": request_id,
+                        "method": "initialize",
+                    },
+                )
+                response = json.loads(body)
+
+                self.assertEqual(status, 200)
+                self.assertEqual(response["error"]["code"], -32600)
+                self.assertIsNone(response["id"])
+
     def test_request_id_is_echoed_by_value_and_type(self) -> None:
         for request_id in ("abc-1", 42):
             status, _, response = self.rpc(
