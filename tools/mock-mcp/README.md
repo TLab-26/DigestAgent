@@ -214,16 +214,12 @@ URL `http://127.0.0.1:8091/mcp/news` подходит, когда Java-прил�
 
 ### Compose
 
-Для приложения в контейнере запускаем мок отдельным контейнером в той же сети. Сеть `digest_network` создаётся при запуске `docker compose up -d`. Команду выполняем из корня репозитория:
+Сервис `mock-mcp` уже добавлен в `docker-compose.yml`; контейнер называется `digest-mock-mcp` и работает в сети `digest_network`. При `docker compose up -d --build` он запускается вместе с приложением и Postgres. Внутри контейнера задан `MOCK_MCP_HOST=0.0.0.0`.
+
+Если нужен только мок-сервер, запускаем его отдельно:
 
 ```bash
-docker run -d --name digest-mock-mcp \
-  --network digest_network \
-  -e MOCK_MCP_HOST=0.0.0.0 \
-  -v "$PWD:/workspace:ro" \
-  -w /workspace/tools/mock-mcp \
-  python:3.11-slim \
-  python -m mock_mcp
+docker compose up -d mock-mcp
 ```
 
 При регистрации указываем `http://digest-mock-mcp:8091/mcp/news`. Имя `digest-mock-mcp` разрешается внутри `digest_network`; порт наружу публиковать не нужно.
