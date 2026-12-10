@@ -2,6 +2,7 @@ package com.digest.agent.scheduler;
 
 import com.digest.agent.domain.entity.Schedule;
 import com.digest.agent.domain.enums.McpStatus;
+import com.digest.agent.domain.exception.DigestSaveException;
 import com.digest.agent.harness.AgentHarnessService;
 import com.digest.agent.mcp.McpSourceClient;
 import com.digest.agent.service.DigestService;
@@ -29,7 +30,11 @@ public class DigestScheduleTask implements ScheduleTask {
     @Override
     public void execute(Schedule schedule) {
         String content = generate(schedule);
-        digestService.save(schedule.getUser(), schedule, schedule.getTitle(), content);
+        try {
+            digestService.save(schedule.getUser(), schedule, schedule.getTitle(), content);
+        } catch (RuntimeException exception) {
+            throw new DigestSaveException(schedule.getId(), exception);
+        }
     }
 
     private String generate(Schedule schedule) {

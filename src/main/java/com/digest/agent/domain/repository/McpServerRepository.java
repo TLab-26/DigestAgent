@@ -1,6 +1,7 @@
 package com.digest.agent.domain.repository;
 
 import com.digest.agent.domain.entity.McpServer;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -16,6 +17,11 @@ import java.util.Optional;
 public interface McpServerRepository extends JpaRepository<McpServer, Long> {
 
     List<McpServer> findByUserIdOrderByCreatedAtAsc(Long userId);
+
+    List<McpServer> findByUserIdOrderByIdDesc(Long userId, Limit limit);
+
+    List<McpServer> findByUserIdAndIdLessThanOrderByIdDesc(Long userId, Long id,
+                                                           Limit limit);
 
     List<McpServer> findByUserIdAndIdIn(Long userId, Collection<Long> ids);
 

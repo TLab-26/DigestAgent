@@ -4,6 +4,10 @@ spring:
   config:
     import: "optional:file:.env[.properties]"
 
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/digest_db}
     username: ${SPRING_DATASOURCE_USERNAME:postgres}
@@ -30,7 +34,7 @@ spring:
       api-key: ${OPENAI_API_KEY:demo_key}
       chat:
         options:
-          model: ${OPENAI_MODEL:deepseek/deepseek-v4.1-flash-1017}
+          model: ${OPENAI_MODEL:nvidia/nemotron-3.5-lightning:free}
     vectorstore:
       pgvector:
         initialize-schema: false

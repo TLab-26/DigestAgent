@@ -31,6 +31,7 @@ public class DigestAgentTools {
 
     public static final String CTX_USER_ID = "userId";
     public static final String CTX_TIMEZONE = "timezone";
+    public static final String CTX_SESSION_ID = "sessionId";
 
     private final McpServerRepository mcpServerRepository;
     private final UserRepository userRepository;

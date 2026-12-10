@@ -145,7 +145,7 @@ public class AgentHarnessService {
                     messageRepository.findTop20BySessionIdOrderByCreatedAtDesc(sessionId)
             );
             Collections.reverse(last);
-            return new TurnSnapshot(user.getId(), userZone(user.getTimezone()), user.getProfileSummary(), session.getSummary(), last);
+            return new TurnSnapshot(sessionId, user.getId(), userZone(user.getTimezone()), user.getProfileSummary(), session.getSummary(), last);
         });
     }
 
@@ -159,7 +159,8 @@ public class AgentHarnessService {
                 .toolCallbacks(callbacks)
                 .toolContext(Map.of(
                         DigestAgentTools.CTX_USER_ID, snapshot.userId(),
-                        DigestAgentTools.CTX_TIMEZONE, snapshot.timezone().getId()
+                        DigestAgentTools.CTX_TIMEZONE, snapshot.timezone().getId(),
+                        DigestAgentTools.CTX_SESSION_ID, snapshot.sessionId()
                 ))
                 .build();
     }
@@ -284,6 +285,6 @@ public class AgentHarnessService {
         return sb.toString().strip();
     }
 
-    private record TurnSnapshot(Long userId, ZoneId timezone, String profileSummary, String sessionSummary, List<ChatMessage> history) {
+    private record TurnSnapshot(Long sessionId, Long userId, ZoneId timezone, String profileSummary, String sessionSummary, List<ChatMessage> history) {
     }
 }

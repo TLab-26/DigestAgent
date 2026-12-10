@@ -52,6 +52,11 @@ public class SchedulerTools {
             Schedule created = scheduleService.createSchedule(
                     userId, title, cronExpression, promptTemplate, mcpServerIds
             );
+            Object rawSession = toolContext == null ? null
+                    : toolContext.getContext().get(DigestAgentTools.CTX_SESSION_ID);
+            if (rawSession instanceof Number number) {
+                scheduleService.attachOriginSession(userId, created.getId(), number.longValue());
+            }
             return "Расписание создано:\n" + formatSchedule(created, zoneId);
         } catch (InvalidScheduleCronException exception) {
             return "Ошибка: некорректное cron-выражение '" + cronExpression

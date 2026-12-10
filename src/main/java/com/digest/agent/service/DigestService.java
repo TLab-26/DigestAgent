@@ -3,6 +3,7 @@ package com.digest.agent.service;
 import com.digest.agent.domain.entity.Digest;
 import com.digest.agent.domain.entity.Schedule;
 import com.digest.agent.domain.entity.User;
+import com.digest.agent.domain.repository.ChatSessionRepository;
 import com.digest.agent.domain.repository.DigestChunkRepository;
 import com.digest.agent.domain.repository.DigestRepository;
 import com.digest.agent.embedding.DigestIndexWorker;
@@ -13,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -24,6 +26,7 @@ public class DigestService {
     private final DigestRepository digestRepository;
     private final DigestChunkRepository chunkRepository;
     private final DigestIndexWorker indexWorker;
+    private final ChatSessionRepository chatSessionRepository;
 
     @Transactional
     public Digest save(User user, Schedule schedule, String title, String content) {
@@ -36,6 +39,9 @@ public class DigestService {
                 .title(title)
                 .content(content)
                 .build());
+        if (schedule != null && schedule.getOriginSession() != null) {
+            chatSessionRepository.touch(schedule.getOriginSession().getId(), Instant.now());
+        }
         indexAfterCommit(saved.getId(), user.getId());
         return saved;
     }

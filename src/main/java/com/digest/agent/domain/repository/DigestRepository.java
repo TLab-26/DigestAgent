@@ -2,6 +2,7 @@ package com.digest.agent.domain.repository;
 
 import com.digest.agent.domain.entity.Digest;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -15,6 +16,11 @@ import java.util.Optional;
 public interface DigestRepository extends JpaRepository<Digest, Long> {
 
     Optional<Digest> findByIdAndUserId(Long id, Long userId);
+
+    List<Digest> findByUserIdOrderByIdDesc(Long userId, Limit limit);
+
+    List<Digest> findByUserIdAndIdLessThanOrderByIdDesc(Long userId, Long id,
+                                                       Limit limit);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select d from Digest d where d.id = :id and d.user.id = :userId")
