@@ -55,3 +55,7 @@ Desktop.ini
 
 # Local assistant workspace
 /.gigatool/
+
+### Python ###
+__pycache__/
+*.py[cod]

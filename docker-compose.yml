@@ -66,6 +66,38 @@ services:
     networks:
       - digest_network
 
+  mock-mcp:
+    image: python:3.11-slim
+    container_name: digest-mock-mcp
+    restart: unless-stopped
+    working_dir: /workspace/tools/mock-mcp
+    command: ["python", "-m", "mock_mcp"]
+    environment:
+      MOCK_MCP_HOST: "0.0.0.0"
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./tools/mock-mcp:/workspace/tools/mock-mcp:ro
+      - ./docs/mock-data:/workspace/docs/mock-data:ro
+    expose:
+      - "8091"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import socket; socket.create_connection(('127.0.0.1', 8091), 2).close()"
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - digest_network
+
 volumes:
   postgres_data:
     name: digest_postgres_data
