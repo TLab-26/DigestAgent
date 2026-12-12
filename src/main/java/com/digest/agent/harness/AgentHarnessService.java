@@ -36,6 +36,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @Slf4j
 @Service
@@ -81,6 +82,10 @@ public class AgentHarnessService {
      * и сохраняет все сообщения в chat_messages
      */
     public ChatMessage runChatTurn(Long sessionId) {
+        return runChatTurn(sessionId, null);
+    }
+
+    public ChatMessage runChatTurn(Long sessionId, UUID requestId) {
         TurnSnapshot snapshot = loadTurnSnapshot(sessionId);
 
         List<Message> messages = new ArrayList<>();
@@ -106,25 +111,25 @@ public class AgentHarnessService {
                 if (text == null || text.isBlank()) {
                     text = "(пустой ответ модели)";
                 }
-                return saveFinalAssistantMessage(sessionId, text);
+                return saveFinalAssistantMessage(sessionId, text, requestId);
             }
 
             // 1. Фиксируем намерение модели вызвать инструменты в chat_messages
             String toolCallsJson = historyMapper.serializeToolCalls(assistantMessage.getToolCalls());
-            saveAssistantToolCallMessage(sessionId, assistantMessage.getText(), toolCallsJson);
+            saveAssistantToolCallMessage(sessionId, assistantMessage.getText(), toolCallsJson, requestId);
 
             // 2. Выполняем инструменты через ToolCallingManager
             ToolExecutionResult executionResult = toolCallingManager.executeToolCalls(prompt, response);
             ToolResponseMessage toolResponseMessage = extractLastToolResponse(executionResult);
 
             // 3. Сохраняем результат каждого инструмента в chat_messages (role = tool)
-            saveToolResponses(sessionId, toolResponseMessage);
+            saveToolResponses(sessionId, toolResponseMessage, requestId);
 
             if (executionResult.returnDirect()) {
                 String directText = toolResponseMessage.getResponses().isEmpty()
                         ? "(выполнено)"
                         : toolResponseMessage.getResponses().get(0).responseData();
-                return saveFinalAssistantMessage(sessionId, directText);
+                return saveFinalAssistantMessage(sessionId, directText, requestId);
             }
 
             // 4. Добавляем шаг в локальный контекст для следующего обращения к LLM
@@ -133,7 +138,7 @@ public class AgentHarnessService {
         }
 
         String fallback = "Достигнут лимит шагов агента (" + maxSteps + "). Пожалуйста, уточните запрос.";
-        return saveFinalAssistantMessage(sessionId, fallback);
+        return saveFinalAssistantMessage(sessionId, fallback, requestId);
     }
 
     private TurnSnapshot loadTurnSnapshot(Long sessionId) {
@@ -165,7 +170,7 @@ public class AgentHarnessService {
                 .build();
     }
 
-    private void saveAssistantToolCallMessage(Long sessionId, String text, String toolCallsJson) {
+    private void saveAssistantToolCallMessage(Long sessionId, String text, String toolCallsJson, UUID requestId) {
         transactionOperations.executeWithoutResult(status -> {
             ChatSession session = sessionRepository.findById(sessionId)
                     .orElseThrow(() -> new IllegalArgumentException("Сессия не найдена: " + sessionId));
@@ -174,11 +179,12 @@ public class AgentHarnessService {
                     .role(MessageRole.assistant)
                     .content(text)
                     .toolCalls(toolCallsJson)
+                    .requestId(requestId)
                     .build());
         });
     }
 
-    private void saveToolResponses(Long sessionId, ToolResponseMessage toolResponseMessage) {
+    private void saveToolResponses(Long sessionId, ToolResponseMessage toolResponseMessage, UUID requestId) {
         transactionOperations.executeWithoutResult(status -> {
             ChatSession session = sessionRepository.findById(sessionId)
                     .orElseThrow(() -> new IllegalArgumentException("Сессия не найдена: " + sessionId));
@@ -188,12 +194,13 @@ public class AgentHarnessService {
                         .role(MessageRole.tool)
                         .toolCallId(resp.id())
                         .content(resp.responseData())
+                        .requestId(requestId)
                         .build());
             }
         });
     }
 
-    private ChatMessage saveFinalAssistantMessage(Long sessionId, String content) {
+    private ChatMessage saveFinalAssistantMessage(Long sessionId, String content, UUID requestId) {
         return transactionOperations.execute(status -> {
             ChatSession session = sessionRepository.findById(sessionId)
                     .orElseThrow(() -> new IllegalArgumentException("Сессия не найдена: " + sessionId));
@@ -201,6 +208,7 @@ public class AgentHarnessService {
                     .session(session)
                     .role(MessageRole.assistant)
                     .content(content)
+                    .requestId(requestId)
                     .build());
             session.setUpdatedAt(Instant.now());
             sessionRepository.save(session);

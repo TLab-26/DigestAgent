@@ -57,6 +57,35 @@ class SchedulerRunnerTests {
     }
 
     @Test
+    void successfulRunClearsPreviousFailure() {
+        Schedule schedule = schedule();
+        schedule.setLastErrorCode("DIGEST_GENERATION_FAILED");
+        schedule.setLastErrorMessage("Не удалось получить данные источников.");
+        schedule.setLastErrorAt(Instant.now().minusSeconds(60));
+        schedule.setLockedUntil(Instant.now().minusSeconds(30));
+
+        runner.run(1L);
+
+        verify(task).execute(schedule);
+        assertNotNull(schedule.getLastRunAt());
+        assertNull(schedule.getLastErrorCode());
+        assertNull(schedule.getLastErrorMessage());
+        assertNull(schedule.getLastErrorAt());
+        assertNull(schedule.getLockedUntil());
+    }
+
+    @Test
+    void skipsDeletedSchedule() {
+        Schedule schedule = schedule();
+        schedule.setDeletedAt(Instant.now());
+
+        runner.run(1L);
+
+        verifyNoInteractions(task);
+        assertNull(schedule.getLastRunAt());
+    }
+
+    @Test
     void initializesNextRunUsingCreationTimeAndTimezone() {
         Schedule schedule = schedule();
         schedule.setCreatedAt(Instant.parse("2099-01-01T00:00:00Z"));

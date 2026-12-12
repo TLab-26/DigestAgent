@@ -62,17 +62,6 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
     void recordFailure(@Param("id") Long id, @Param("code") String code,
                        @Param("message") String message, @Param("at") Instant at);
 
-    @Modifying
-    @Transactional
-    @Query("""
-            update Schedule s
-               set s.lastErrorCode = null,
-                   s.lastErrorMessage = null,
-                   s.lastErrorAt = null
-             where s.id = :id
-            """)
-    void clearFailure(@Param("id") Long id);
-
     @EntityGraph(attributePaths = "mcpServers")
     List<Schedule> findByUserIdAndDeletedAtIsNullOrderByIdDesc(Long userId, Limit limit);
 

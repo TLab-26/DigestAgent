@@ -42,7 +42,6 @@ public class SchedulerRunner {
                 throw new ScheduleExecutionException(scheduleId, storedNextRunAt, exception);
             }
         }
-        scheduleRepository.clearFailure(scheduleId);
         updater.completeRun(schedule, now, Instant.now());
     }
 }

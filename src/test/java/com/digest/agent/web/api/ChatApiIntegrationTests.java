@@ -49,6 +49,7 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -146,7 +147,7 @@ class ChatApiIntegrationTests {
     @Test
     void acceptsMessageAndPublishesAnswer() throws Exception {
         ChatSession session = createSession("Диалог");
-        when(harness.runChatTurn(anyLong())).thenAnswer(invocation -> {
+        when(harness.runChatTurn(anyLong(), any())).thenAnswer(invocation -> {
             Long sessionId = invocation.getArgument(0);
             return messageRepository.save(ChatMessage.builder()
                     .session(sessionRepository.getReferenceById(sessionId))
@@ -407,6 +408,8 @@ class ChatApiIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(1))
                 .andExpect(jsonPath("$.items[0].kind").value("digest"))
+                .andExpect(jsonPath("$.items[0].id").value(
+                        Long.toString(HistoryQuery.DIGEST_ITEM_ID_BASE + digest.getId())))
                 .andExpect(jsonPath("$.items[0].digest.id").value(digest.getId().toString()))
                 .andExpect(jsonPath("$.items[0].digest.scheduleId").value(schedule.getId().toString()));
 
@@ -457,7 +460,7 @@ class ChatApiIntegrationTests {
 
         CountDownLatch started = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
-        when(harness.runChatTurn(anyLong())).thenAnswer(invocation -> {
+        when(harness.runChatTurn(anyLong(), any())).thenAnswer(invocation -> {
             started.countDown();
             release.await(5, TimeUnit.SECONDS);
             Long sessionId = invocation.getArgument(0);
@@ -503,7 +506,7 @@ class ChatApiIntegrationTests {
         ChatSession session = createSession("Занятый диалог");
         CountDownLatch started = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
-        when(harness.runChatTurn(anyLong())).thenAnswer(invocation -> {
+        when(harness.runChatTurn(anyLong(), any())).thenAnswer(invocation -> {
             started.countDown();
             release.await(5, TimeUnit.SECONDS);
             return null;
@@ -529,7 +532,7 @@ class ChatApiIntegrationTests {
     @Test
     void returnsAgentErrorForFailedRequest() throws Exception {
         ChatSession session = createSession("Сбой модели");
-        when(harness.runChatTurn(anyLong())).thenThrow(new IllegalStateException("провайдер вернул 500"));
+        when(harness.runChatTurn(anyLong(), any())).thenThrow(new IllegalStateException("провайдер вернул 500"));
 
         String body = mockMvc.perform(post("/api/sessions/" + session.getId() + "/requests")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -671,7 +674,7 @@ class ChatApiIntegrationTests {
     @Test
     void returnsFinalAssistantMessageForTurnWithToolCalls() throws Exception {
         ChatSession session = createSession("Диалог с инструментом");
-        when(harness.runChatTurn(anyLong())).thenAnswer(invocation -> {
+        when(harness.runChatTurn(anyLong(), any())).thenAnswer(invocation -> {
             Long sessionId = invocation.getArgument(0);
             ChatSession current = sessionRepository.getReferenceById(sessionId);
             messageRepository.save(ChatMessage.builder()
@@ -715,8 +718,11 @@ class ChatApiIntegrationTests {
                 .andExpect(jsonPath("$.items.length()").value(4))
                 .andExpect(jsonPath("$.items[1].toolCalls[0].name").value("list_sources"))
                 .andExpect(jsonPath("$.items[1].toolCalls[0].arguments").isEmpty())
+                .andExpect(jsonPath("$.items[1].requestId").value(requestId))
                 .andExpect(jsonPath("$.items[2].toolCallId").value("call_1"))
-                .andExpect(jsonPath("$.items[3].id").value(finalMessageId));
+                .andExpect(jsonPath("$.items[2].requestId").value(requestId))
+                .andExpect(jsonPath("$.items[3].id").value(finalMessageId))
+                .andExpect(jsonPath("$.items[3].requestId").value(requestId));
     }
 
     @Test

@@ -30,6 +30,10 @@ public class ScheduleUpdater {
     public void completeRun(Schedule schedule, Instant startedAt, Instant completedAt) {
         updateNextRun(schedule, completedAt);
         schedule.setLastRunAt(startedAt);
+        schedule.setLastErrorCode(null);
+        schedule.setLastErrorMessage(null);
+        schedule.setLastErrorAt(null);
+        schedule.setLockedUntil(null);
     }
 
     private void updateNextRun(Schedule schedule, Instant after) {

@@ -9,7 +9,7 @@ import com.digest.agent.domain.entity.Schedule;
 @Component
 public class SchedulerChecker {
     public boolean isEligible(Schedule schedule, Instant now) {
-        return schedule != null && schedule.isActive()
+        return schedule != null && schedule.isActive() && schedule.getDeletedAt() == null
                 && (schedule.getLockedUntil() == null || !schedule.getLockedUntil().isAfter(now));
     }
 

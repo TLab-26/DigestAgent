@@ -224,6 +224,23 @@ class ScheduleServiceTests {
     }
 
     @Test
+    void rejectsDeletedScheduleForReadingAndUpdating() {
+        Schedule deleted = Schedule.builder()
+                .id(7L)
+                .title("Deleted")
+                .cronExpression("0 0 9 * * *")
+                .promptTemplate("Prompt")
+                .deletedAt(Instant.now())
+                .build();
+        when(scheduleRepository.findByIdAndUserId(7L, 1L)).thenReturn(Optional.of(deleted));
+
+        assertThrows(ScheduleNotFoundException.class, () -> service.getSchedule(1L, 7L));
+        assertThrows(ScheduleNotFoundException.class, () ->
+                service.updateSchedule(1L, 7L, "New title", null, null, true, null));
+        verify(scheduleRepository, never()).save(any());
+    }
+
+    @Test
     void nullIdentifiersAreRejectedWithRequestException() {
         assertThrows(InvalidScheduleRequestException.class, () ->
                 service.createSchedule(null, "Title", "0 0 9 * * *", "Prompt", null));

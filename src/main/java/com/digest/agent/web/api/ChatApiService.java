@@ -8,6 +8,7 @@ import com.digest.agent.domain.enums.RequestStatus;
 import com.digest.agent.domain.repository.ChatMessageRepository;
 import com.digest.agent.domain.repository.ChatSessionRepository;
 import com.digest.agent.harness.AgentHarnessService;
+import com.digest.agent.service.ChatService;
 import com.digest.agent.service.UserService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -37,6 +38,7 @@ public class ChatApiService {
     private final ChatMessageRepository messageRepository;
     private final UserService userService;
     private final AgentHarnessService harness;
+    private final ChatService chatService;
     private final HistoryQuery historyQuery;
     private final TransactionOperations transactions;
     private final Executor chatExecutor;
@@ -45,6 +47,7 @@ public class ChatApiService {
                           ChatMessageRepository messageRepository,
                           UserService userService,
                           AgentHarnessService harness,
+                          ChatService chatService,
                           HistoryQuery historyQuery,
                           TransactionOperations transactions,
                           @Qualifier("chatExecutor") Executor chatExecutor) {
@@ -52,6 +55,7 @@ public class ChatApiService {
         this.messageRepository = messageRepository;
         this.userService = userService;
         this.harness = harness;
+        this.chatService = chatService;
         this.historyQuery = historyQuery;
         this.transactions = transactions;
         this.chatExecutor = chatExecutor;
@@ -138,24 +142,36 @@ public class ChatApiService {
     }
 
     void process(Long sessionId, UUID requestId, Long userMessageId) {
-        transactions.executeWithoutResult(status ->
-                messageRepository.updateRequestStatus(sessionId, requestId, RequestStatus.running.name()));
         try {
-            harness.runChatTurn(sessionId);
+            transactions.executeWithoutResult(status ->
+                    messageRepository.updateRequestStatus(sessionId, requestId, RequestStatus.running.name()));
+            harness.runChatTurn(sessionId, requestId);
             transactions.executeWithoutResult(status -> {
                 messageRepository.attachRequestId(sessionId, requestId, userMessageId);
                 messageRepository.finishRequest(sessionId, requestId, true,
                         RequestStatus.succeeded.name(), null, null);
                 sessionRepository.touch(sessionId, Instant.now());
             });
-        } catch (Exception exception) {
-            log.error("Не удалось обработать запрос {} сессии {}", requestId, sessionId, exception);
+            chatService.triggerSummarizationIfNeeded(sessionId);
+        } catch (Throwable error) {
+            log.error("Не удалось обработать запрос {} сессии {}", requestId, sessionId, error);
+            fail(sessionId, requestId, userMessageId);
+            if (error instanceof Error fatal) {
+                throw fatal;
+            }
+        }
+    }
+
+    private void fail(Long sessionId, UUID requestId, Long userMessageId) {
+        try {
             transactions.executeWithoutResult(status -> {
                 messageRepository.attachRequestId(sessionId, requestId, userMessageId);
                 messageRepository.finishRequest(sessionId, requestId, true,
                         RequestStatus.failed.name(), "AGENT_FAILED", AGENT_FAILED_MESSAGE);
                 sessionRepository.touch(sessionId, Instant.now());
             });
+        } catch (RuntimeException storageFailure) {
+            log.error("Не удалось закрыть запрос {} сессии {}", requestId, sessionId, storageFailure);
         }
     }
 

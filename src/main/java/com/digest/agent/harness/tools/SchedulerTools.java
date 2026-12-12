@@ -174,7 +174,7 @@ public class SchedulerTools {
         StringBuilder sb = new StringBuilder();
         sb.append("- [id=").append(schedule.getId()).append("] ")
                 .append(schedule.getTitle())
-                .append(" | статус: ").append(schedule.isActive() ? "активно" : "на паузе")
+                .append(" | статус: ").append(state(schedule))
                 .append(" | cron: ").append(schedule.getCronExpression())
                 .append(" | следующий запуск: ").append(formatInstant(schedule.getNextRunAt(), zoneId));
 
@@ -194,6 +194,13 @@ public class SchedulerTools {
 
         sb.append("\n  Промпт: ").append(schedule.getPromptTemplate());
         return sb.toString();
+    }
+
+    private String state(Schedule schedule) {
+        if (schedule.getDeletedAt() != null) {
+            return "удалено";
+        }
+        return schedule.isActive() ? "активно" : "на паузе";
     }
 
     private String formatInstant(Instant instant, ZoneId zoneId) {

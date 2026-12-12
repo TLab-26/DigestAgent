@@ -93,6 +93,7 @@ public class ScheduleService {
         requireUserId(userId);
         requireScheduleId(scheduleId);
         return scheduleRepository.findByIdAndUserId(scheduleId, userId)
+                .filter(schedule -> schedule.getDeletedAt() == null)
                 .orElseThrow(() -> new ScheduleNotFoundException(scheduleId));
     }
 
@@ -133,6 +134,9 @@ public class ScheduleService {
 
         Schedule schedule = scheduleRepository.findByIdAndUserId(scheduleId, userId)
                 .orElseThrow(() -> new ScheduleNotFoundException(scheduleId));
+        if (schedule.getDeletedAt() != null) {
+            throw new ScheduleNotFoundException(scheduleId);
+        }
 
         boolean cronChanged = false;
         boolean reactivating = false;

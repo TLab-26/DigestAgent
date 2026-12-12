@@ -5,6 +5,8 @@ import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -38,6 +40,8 @@ public class HistoryQuery {
             )
             """;
 
+    static final long DIGEST_ITEM_ID_BASE = 1_000_000_000_000L;
+
     private final JdbcClient jdbcClient;
     private final ObjectMapper objectMapper;
 
@@ -46,6 +50,7 @@ public class HistoryQuery {
         this.objectMapper = objectMapper;
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ApiDtos.HistoryPageDto history(Long sessionId, Long before, Long after, int limit, User user) {
         long maxSequence = maxSequence(sessionId);
         if (after != null && after > maxSequence) {
@@ -197,7 +202,10 @@ public class HistoryQuery {
                     user.getTimezone(), digest.scheduleId(), digest.scheduleTitle());
         }
         List<ApiDtos.ToolCallDto> toolCalls = parseToolCalls(row.toolCalls());
-        return new ApiDtos.ChatItemDto(Long.toString(row.id()), Long.toString(row.seq()),
+        long itemId = digest == null
+                ? row.id()
+                : DIGEST_ITEM_ID_BASE + Long.parseLong(digest.id());
+        return new ApiDtos.ChatItemDto(Long.toString(itemId), Long.toString(row.seq()),
                 row.createdAt(), row.kind(), row.role(), row.content(),
                 row.requestId() == null ? null : row.requestId().toString(),
                 toolCalls, row.toolCallId(), digest);
