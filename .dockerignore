@@ -15,3 +15,6 @@ src/test
 Dockerfile
 docker-compose.yml
 gradlew.bat
+
+frontend/node_modules
+frontend/dist
