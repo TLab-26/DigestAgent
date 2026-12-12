@@ -110,7 +110,7 @@ public class ChatService {
         }
     }
 
-    private void triggerSummarizationIfNeeded(Long sessionId) {
+    public void triggerSummarizationIfNeeded(Long sessionId) {
         long unsummarized;
         try {
             unsummarized = messageRepository.countUnsummarized(sessionId);

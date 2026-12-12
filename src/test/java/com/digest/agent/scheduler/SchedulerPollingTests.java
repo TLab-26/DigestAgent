@@ -7,7 +7,7 @@ import java.util.stream.LongStream;
 import com.digest.agent.domain.repository.ScheduleRepository;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Limit;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -25,7 +25,7 @@ class SchedulerPollingTests {
         org.mockito.Mockito.doReturn(true).when(worker).submit(anyLong());
         worker.checkSchedules();
         var time = ArgumentCaptor.forClass(Instant.class);
-        var page = ArgumentCaptor.forClass(Pageable.class);
+        var page = ArgumentCaptor.forClass(Limit.class);
         var order = inOrder(repository, worker);
         order.verify(repository).findDueIds(time.capture(), eq(0L), page.capture());
         for (Long id : first) {
@@ -35,7 +35,7 @@ class SchedulerPollingTests {
         order.verify(worker).submit(105L);
         verifyNoMoreInteractions(repository);
         assertEquals(time.getAllValues().getFirst(), time.getAllValues().getLast());
-        assertTrue(page.getAllValues().stream().allMatch(p -> p.getPageSize() == 100 && p.getOffset() == 0));
+        assertTrue(page.getAllValues().stream().allMatch(p -> p.max() == 100));
     }
 
     @Test

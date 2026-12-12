@@ -52,6 +52,11 @@ public class SchedulerTools {
             Schedule created = scheduleService.createSchedule(
                     userId, title, cronExpression, promptTemplate, mcpServerIds
             );
+            Object rawSession = toolContext == null ? null
+                    : toolContext.getContext().get(DigestAgentTools.CTX_SESSION_ID);
+            if (rawSession instanceof Number number) {
+                scheduleService.attachOriginSession(userId, created.getId(), number.longValue());
+            }
             return "Расписание создано:\n" + formatSchedule(created, zoneId);
         } catch (InvalidScheduleCronException exception) {
             return "Ошибка: некорректное cron-выражение '" + cronExpression
@@ -169,7 +174,7 @@ public class SchedulerTools {
         StringBuilder sb = new StringBuilder();
         sb.append("- [id=").append(schedule.getId()).append("] ")
                 .append(schedule.getTitle())
-                .append(" | статус: ").append(schedule.isActive() ? "активно" : "на паузе")
+                .append(" | статус: ").append(state(schedule))
                 .append(" | cron: ").append(schedule.getCronExpression())
                 .append(" | следующий запуск: ").append(formatInstant(schedule.getNextRunAt(), zoneId));
 
@@ -189,6 +194,13 @@ public class SchedulerTools {
 
         sb.append("\n  Промпт: ").append(schedule.getPromptTemplate());
         return sb.toString();
+    }
+
+    private String state(Schedule schedule) {
+        if (schedule.getDeletedAt() != null) {
+            return "удалено";
+        }
+        return schedule.isActive() ? "активно" : "на паузе";
     }
 
     private String formatInstant(Instant instant, ZoneId zoneId) {

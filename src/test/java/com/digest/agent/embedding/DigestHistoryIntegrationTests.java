@@ -34,7 +34,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.dao.DataAccessResourceFailureException;
-import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Limit;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -160,8 +160,8 @@ class DigestHistoryIntegrationTests {
             assertNotNull(retryAt);
             assertFalse(retryAt.isBefore(beforeFailure.plusSeconds(300).minusMillis(1)));
             assertFalse(retryAt.isAfter(afterFailure.plusSeconds(300).plusMillis(1)));
-            assertFalse(scheduleRepository.findDueIds(retryAt.minusMillis(1), 0, Pageable.unpaged()).contains(id));
-            assertTrue(scheduleRepository.findDueIds(retryAt, 0, Pageable.unpaged()).contains(id));
+            assertFalse(scheduleRepository.findDueIds(retryAt.minusMillis(1), 0, Limit.unlimited()).contains(id));
+            assertTrue(scheduleRepository.findDueIds(retryAt, 0, Limit.unlimited()).contains(id));
 
             var nextOccurrence = retryAt.plusSeconds(3600);
             failed.setNextRunAt(nextOccurrence);

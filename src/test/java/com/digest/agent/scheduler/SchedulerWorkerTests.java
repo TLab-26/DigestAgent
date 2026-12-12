@@ -1,5 +1,6 @@
 package com.digest.agent.scheduler;
 
+import org.springframework.data.domain.Limit;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.RejectedExecutionException;
@@ -102,7 +103,7 @@ class SchedulerWorkerTests {
     void checkerStopsSubmittingWhenPoolIsFull() {
         var repository = mock(ScheduleRepository.class);
         var worker = spy(new SchedulerWorker(mock(SchedulerRunner.class), mock(TaskExecutor.class), repository));
-        when(repository.findDueIds(any(), anyLong(), any(org.springframework.data.domain.Pageable.class))).thenReturn(List.of(1L, 2L, 3L));
+        when(repository.findDueIds(any(), anyLong(), any(Limit.class))).thenReturn(List.of(1L, 2L, 3L));
         org.mockito.Mockito.doReturn(true).when(worker).submit(1L);
         org.mockito.Mockito.doReturn(false).when(worker).submit(2L);
         worker.checkSchedules();
@@ -133,7 +134,7 @@ class SchedulerWorkerTests {
     void checkerContinuesAfterSubmissionError() {
         var repository = mock(ScheduleRepository.class);
         var worker = spy(new SchedulerWorker(mock(SchedulerRunner.class), mock(TaskExecutor.class), repository));
-        when(repository.findDueIds(any(), anyLong(), any(org.springframework.data.domain.Pageable.class))).thenReturn(List.of(1L, 2L));
+        when(repository.findDueIds(any(), anyLong(), any(Limit.class))).thenReturn(List.of(1L, 2L));
         doThrow(new ScheduleSubmissionException(1L,
                 new IllegalStateException("Executor failed"))).when(worker).submit(1L);
         org.mockito.Mockito.doReturn(true).when(worker).submit(2L);
@@ -145,7 +146,7 @@ class SchedulerWorkerTests {
     void databaseFailureDoesNotPreventNextPoll() {
         var repository = mock(ScheduleRepository.class);
         var worker = spy(new SchedulerWorker(mock(SchedulerRunner.class), mock(TaskExecutor.class), repository));
-        when(repository.findDueIds(any(), anyLong(), any(org.springframework.data.domain.Pageable.class)))
+        when(repository.findDueIds(any(), anyLong(), any(Limit.class)))
                 .thenThrow(new org.springframework.dao.DataAccessResourceFailureException("Database offline"))
                 .thenReturn(List.of(1L));
         org.mockito.Mockito.doReturn(true).when(worker).submit(1L);

@@ -8,8 +8,9 @@ import com.digest.agent.domain.repository.ScheduleRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.TaskExecutor;
+import com.digest.agent.domain.exception.DigestSaveException;
 import org.springframework.dao.DataAccessException;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Limit;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -51,6 +52,15 @@ public class SchedulerWorker {
                 } catch (ScheduleExecutionException exception) {
                     log.error("Failed to execute schedule {}", scheduleId, exception);
                     var now = Instant.now();
+                    String code = saveFailure(exception) ? "DIGEST_SAVE_FAILED" : "DIGEST_GENERATION_FAILED";
+                    String message = "DIGEST_SAVE_FAILED".equals(code)
+                            ? "Не удалось сохранить подготовленную сводку."
+                            : "Не удалось получить данные источников.";
+                    try {
+                        scheduleRepository.recordFailure(scheduleId, code, message, now);
+                    } catch (RuntimeException storageFailure) {
+                        log.error("Failed to store schedule {} error", scheduleId, storageFailure);
+                    }
                     try {
                         scheduleRepository.deferFailedRun(scheduleId, exception.getStoredNextRunAt(), now, now.plus(RETRY_DELAY));
                     } catch (RuntimeException storageFailure) {
@@ -79,7 +89,7 @@ public class SchedulerWorker {
         while (true) {
             List<Long> ids;
             try {
-                ids = scheduleRepository.findDueIds(now, afterId, PageRequest.of(0, BATCH_SIZE));
+                ids = scheduleRepository.findDueIds(now, afterId, Limit.of(BATCH_SIZE));
             } catch (DataAccessException exception) {
                 log.error("Failed to poll schedules; the next poll will retry",
                         new SchedulePollingException(afterId, exception));
@@ -95,6 +105,17 @@ public class SchedulerWorker {
             }
             afterId = ids.getLast();
         }
+    }
+
+    private boolean saveFailure(Throwable throwable) {
+        Throwable current = throwable;
+        while (current != null) {
+            if (current instanceof DigestSaveException) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
     }
 
     private boolean trySubmit(Long id) {

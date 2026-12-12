@@ -7,6 +7,7 @@ import com.digest.agent.domain.exception.InvalidMcpServerException;
 import com.digest.agent.domain.exception.InvalidScheduleCronException;
 import com.digest.agent.domain.exception.InvalidScheduleRequestException;
 import com.digest.agent.domain.exception.ScheduleNotFoundException;
+import com.digest.agent.domain.repository.ChatSessionRepository;
 import com.digest.agent.domain.repository.McpServerRepository;
 import com.digest.agent.domain.repository.ScheduleRepository;
 import com.digest.agent.domain.repository.UserRepository;
@@ -29,6 +30,7 @@ public class ScheduleService {
     private final ScheduleRepository scheduleRepository;
     private final UserRepository userRepository;
     private final McpServerRepository mcpServerRepository;
+    private final ChatSessionRepository chatSessionRepository;
     private final ScheduleCalculator scheduleCalculator;
 
     @Transactional
@@ -67,10 +69,23 @@ public class ScheduleService {
         return scheduleRepository.save(schedule);
     }
 
+    @Transactional
+    public void attachOriginSession(Long userId, Long scheduleId, Long sessionId) {
+        requireUserId(userId);
+        requireScheduleId(scheduleId);
+        if (sessionId == null) {
+            return;
+        }
+        Schedule schedule = scheduleRepository.findByIdAndUserId(scheduleId, userId)
+                .orElseThrow(() -> new ScheduleNotFoundException(scheduleId));
+        chatSessionRepository.findByIdAndUserId(sessionId, userId).ifPresent(schedule::setOriginSession);
+        scheduleRepository.save(schedule);
+    }
+
     @Transactional(readOnly = true)
     public List<Schedule> listActiveSchedules(Long userId) {
         requireUserId(userId);
-        return scheduleRepository.findByUserIdAndActiveTrueOrderByNextRunAtAscIdAsc(userId);
+        return scheduleRepository.findByUserIdAndActiveTrueAndDeletedAtIsNullOrderByNextRunAtAscIdAsc(userId);
     }
 
     @Transactional(readOnly = true)
@@ -78,13 +93,14 @@ public class ScheduleService {
         requireUserId(userId);
         requireScheduleId(scheduleId);
         return scheduleRepository.findByIdAndUserId(scheduleId, userId)
+                .filter(schedule -> schedule.getDeletedAt() == null)
                 .orElseThrow(() -> new ScheduleNotFoundException(scheduleId));
     }
 
     @Transactional(readOnly = true)
     public List<Schedule> listSchedules(Long userId) {
         requireUserId(userId);
-        return scheduleRepository.findByUserIdOrderByNextRunAtAscIdAsc(userId);
+        return scheduleRepository.findByUserIdAndDeletedAtIsNullOrderByNextRunAtAscIdAsc(userId);
     }
 
     @Transactional
@@ -93,10 +109,13 @@ public class ScheduleService {
         requireScheduleId(scheduleId);
         Schedule schedule = scheduleRepository.findByIdAndUserId(scheduleId, userId)
                 .orElseThrow(() -> new ScheduleNotFoundException(scheduleId));
-        if (!schedule.isActive()) {
+        if (schedule.getDeletedAt() != null) {
             return schedule;
         }
         schedule.setActive(false);
+        schedule.setDeletedAt(Instant.now());
+        schedule.setNextRunAt(null);
+        schedule.setLockedUntil(null);
         return scheduleRepository.save(schedule);
     }
 
@@ -115,6 +134,9 @@ public class ScheduleService {
 
         Schedule schedule = scheduleRepository.findByIdAndUserId(scheduleId, userId)
                 .orElseThrow(() -> new ScheduleNotFoundException(scheduleId));
+        if (schedule.getDeletedAt() != null) {
+            throw new ScheduleNotFoundException(scheduleId);
+        }
 
         boolean cronChanged = false;
         boolean reactivating = false;

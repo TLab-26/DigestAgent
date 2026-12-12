@@ -48,6 +48,22 @@ public class Schedule {
     @Column(name = "locked_until")
     private Instant lockedUntil;
 
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
+    @Column(name = "last_error_code", length = 64)
+    private String lastErrorCode;
+
+    @Column(name = "last_error_message", columnDefinition = "text")
+    private String lastErrorMessage;
+
+    @Column(name = "last_error_at")
+    private Instant lastErrorAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "origin_session_id")
+    private ChatSession originSession;
+
     @Builder.Default
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();

@@ -2,9 +2,11 @@ package com.digest.agent.domain.repository;
 
 import com.digest.agent.domain.entity.Digest;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
@@ -15,6 +17,11 @@ import java.util.Optional;
 public interface DigestRepository extends JpaRepository<Digest, Long> {
 
     Optional<Digest> findByIdAndUserId(Long id, Long userId);
+
+    List<Digest> findByUserIdOrderByIdDesc(Long userId, Limit limit);
+
+    List<Digest> findByUserIdAndIdLessThanOrderByIdDesc(Long userId, Long id,
+                                                       Limit limit);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select d from Digest d where d.id = :id and d.user.id = :userId")
@@ -29,6 +36,12 @@ public interface DigestRepository extends JpaRepository<Digest, Long> {
 
     @Query("select coalesce(max(d.id), 0) from Digest d")
     long maxDigestId();
+
+    @Query("""
+            select max(d.createdAt) from Digest d
+            where d.schedule.originSession.id = :sessionId
+            """)
+    Instant findLastCreatedAtForSession(@Param("sessionId") Long sessionId);
 
     @Query(value = """
             SELECT id AS "digestId", user_id AS "userId"

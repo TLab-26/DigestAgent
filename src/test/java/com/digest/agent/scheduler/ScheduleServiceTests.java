@@ -9,6 +9,7 @@ import com.digest.agent.domain.exception.InvalidScheduleException;
 import com.digest.agent.domain.exception.InvalidScheduleRequestException;
 import com.digest.agent.domain.exception.ScheduleNotFoundException;
 import com.digest.agent.domain.exception.SchedulerException;
+import com.digest.agent.domain.repository.ChatSessionRepository;
 import com.digest.agent.domain.repository.McpServerRepository;
 import com.digest.agent.domain.repository.ScheduleRepository;
 import com.digest.agent.domain.repository.UserRepository;
@@ -30,9 +31,10 @@ class ScheduleServiceTests {
     private final ScheduleRepository scheduleRepository = mock(ScheduleRepository.class);
     private final UserRepository userRepository = mock(UserRepository.class);
     private final McpServerRepository mcpServerRepository = mock(McpServerRepository.class);
+    private final ChatSessionRepository chatSessionRepository = mock(ChatSessionRepository.class);
     private final ScheduleCalculator scheduleCalculator = new ScheduleCalculator();
     private final ScheduleService service = new ScheduleService(
-            scheduleRepository, userRepository, mcpServerRepository, scheduleCalculator
+            scheduleRepository, userRepository, mcpServerRepository, chatSessionRepository, scheduleCalculator
     );
 
     private User user(Long id, String timezone) {
@@ -108,7 +110,7 @@ class ScheduleServiceTests {
     @Test
     void listActiveSchedulesReturnsActiveSchedulesForUser() {
         Schedule active = Schedule.builder().id(5L).title("Active").isActive(true).build();
-        when(scheduleRepository.findByUserIdAndActiveTrueOrderByNextRunAtAscIdAsc(1L))
+        when(scheduleRepository.findByUserIdAndActiveTrueAndDeletedAtIsNullOrderByNextRunAtAscIdAsc(1L))
                 .thenReturn(List.of(active));
 
         List<Schedule> result = service.listActiveSchedules(1L);
@@ -131,7 +133,7 @@ class ScheduleServiceTests {
     void listSchedulesReturnsActiveAndPausedSchedulesForUser() {
         Schedule active = Schedule.builder().id(5L).title("Active").isActive(true).build();
         Schedule paused = Schedule.builder().id(6L).title("Paused").isActive(false).build();
-        when(scheduleRepository.findByUserIdOrderByNextRunAtAscIdAsc(1L)).thenReturn(List.of(active, paused));
+        when(scheduleRepository.findByUserIdAndDeletedAtIsNullOrderByNextRunAtAscIdAsc(1L)).thenReturn(List.of(active, paused));
 
         assertEquals(List.of(active, paused), service.listSchedules(1L));
     }
@@ -156,13 +158,14 @@ class ScheduleServiceTests {
         assertFalse(deleted.isActive());
         assertEquals("Утренний дайджест", deleted.getTitle());
         assertEquals("Собери задачи", deleted.getPromptTemplate());
-        assertEquals(Instant.parse("2026-11-24T06:00:00Z"), deleted.getNextRunAt());
+        assertNull(deleted.getNextRunAt());
+        assertNotNull(deleted.getDeletedAt());
         verify(scheduleRepository).save(schedule);
     }
 
     @Test
     void deleteScheduleIsIdempotentForInactiveSchedule() {
-        Schedule schedule = Schedule.builder().id(7L).title("Уже на паузе").isActive(false).build();
+        Schedule schedule = Schedule.builder().id(7L).title("Уже на паузе").isActive(false).deletedAt(Instant.now()).build();
         when(scheduleRepository.findByIdAndUserId(7L, 1L)).thenReturn(Optional.of(schedule));
 
         assertSame(schedule, service.deleteSchedule(1L, 7L));
@@ -217,6 +220,23 @@ class ScheduleServiceTests {
 
         assertThrows(ScheduleNotFoundException.class, () ->
                 service.updateSchedule(1L, 99L, "Title", null, null, null, null));
+        verify(scheduleRepository, never()).save(any());
+    }
+
+    @Test
+    void rejectsDeletedScheduleForReadingAndUpdating() {
+        Schedule deleted = Schedule.builder()
+                .id(7L)
+                .title("Deleted")
+                .cronExpression("0 0 9 * * *")
+                .promptTemplate("Prompt")
+                .deletedAt(Instant.now())
+                .build();
+        when(scheduleRepository.findByIdAndUserId(7L, 1L)).thenReturn(Optional.of(deleted));
+
+        assertThrows(ScheduleNotFoundException.class, () -> service.getSchedule(1L, 7L));
+        assertThrows(ScheduleNotFoundException.class, () ->
+                service.updateSchedule(1L, 7L, "New title", null, null, true, null));
         verify(scheduleRepository, never()).save(any());
     }
 
