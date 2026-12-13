@@ -8,6 +8,7 @@
 - Проектирование
   - [Схема базы данных](design/database-schema.md)
   - [Консольный чат](design/agent-harness.md)
+  - [Веб-интерфейс](design/frontend.md)
   - [Контракт фронтенда и бэкенда](design/frontend-backend-api.md)
   - [Embedding: сохранение сводок и поиск по истории](design/embedding.md)
 - Гайды
@@ -20,6 +21,7 @@
     - [Функциональное моделирование и IDEF0](guides/idef0.md)
     - [Диаграммы потоков данных (ДПД)](guides/data-flow-diagrams.md)
   - [Оформление коммитов](guides/commits.md)
+  - [Разработка фронтенда](guides/frontend.md)
 - Данные
   - [Мок-данные источников](mock-data/README.md)
 - Проект

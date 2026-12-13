@@ -1,5 +1,7 @@
 # DigestAgent
 
+[Локальный запуск веб-интерфейса](docs/design/frontend.md#локальный-запуск)
+
 [Документация](docs/README.md)
 
 [Описание системы](docs/requirements/overview.md)
