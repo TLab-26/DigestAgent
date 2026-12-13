@@ -1,14 +1,39 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router'
 import Icon from './Icon'
 import ThemePicker from './ThemePicker'
 
+const narrowScreen = window.matchMedia('(max-width: 680px)')
+
 export default function Sidebar() {
-  const [expanded, setExpanded] = useState(true)
+  const [desktopOpen, setDesktopOpen] = useState(true)
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const [narrow, setNarrow] = useState(narrowScreen.matches)
+
+  useEffect(() => {
+    function resize() {
+      setNarrow(narrowScreen.matches)
+      setMobileOpen(false)
+    }
+
+    narrowScreen.addEventListener('change', resize)
+    return () => narrowScreen.removeEventListener('change', resize)
+  }, [])
+
+  const expanded = narrow ? mobileOpen : desktopOpen
+  const setExpanded = narrow ? setMobileOpen : setDesktopOpen
+  const closeMobile = () => setMobileOpen(false)
   const action = expanded ? 'Свернуть панель' : 'Развернуть панель'
 
   return (
-    <aside>
+    <aside
+      className={narrow && expanded ? 'sidebar-overlay' : undefined}
+      onBlur={event => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+          closeMobile()
+        }
+      }}
+    >
       <header>
         <img src="/favicon.svg" width="30" height="30" alt="" />
         <span>DigestAgent</span>
@@ -19,9 +44,9 @@ export default function Sidebar() {
       </header>
       <div id="panel" hidden={!expanded}>
         <nav aria-label="Основная навигация">
-          <NavLink className="new-chat" to="/chat" end><Icon name="plus" />Новый диалог</NavLink>
-          <NavLink to="/digests"><Icon name="digests" />Сводки</NavLink>
-          <NavLink to="/schedules"><Icon name="schedules" />Расписания</NavLink>
+          <NavLink onClick={closeMobile} className="new-chat" to="/chat" end><Icon name="plus" />Новый диалог</NavLink>
+          <NavLink onClick={closeMobile} to="/digests"><Icon name="digests" />Сводки</NavLink>
+          <NavLink onClick={closeMobile} to="/schedules"><Icon name="schedules" />Расписания</NavLink>
         </nav>
         <ThemePicker />
       </div>

@@ -156,16 +156,15 @@ p {
   color: var(--secondary);
 }
 
-@media (min-width: 681px) {
-  aside:has(#panel[hidden]) :is(img, span) { display: none; }
+aside:has(#panel[hidden]) :is(img, span) { display: none; }
+
+.sidebar-overlay {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 1;
+  overflow-y: auto;
 }
 
-@media (max-width: 680px) {
-  #root { flex-direction: column; }
-  #panel:not([hidden]) {
-    width: auto;
-    margin-top: 12px;
-    gap: 4px;
-  }
-  nav .new-chat, nav .new-chat[aria-current] { margin-bottom: 4px; }
+.sidebar-overlay + main {
+  margin-left: 68px;
 }
