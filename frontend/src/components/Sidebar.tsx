@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react'
-import { NavLink } from 'react-router'
+import { NavLink, useMatch } from 'react-router'
+import SessionList from './SessionList'
+import { DigestGroups } from '../pages/Digests'
 import Icon from './Icon'
 import ThemePicker from './ThemePicker'
 
 const narrowScreen = window.matchMedia('(max-width: 680px)')
 
 export default function Sidebar() {
+  const chat = useMatch('/chat/*')
+  const digests = useMatch('/digests/*')
   const [desktopOpen, setDesktopOpen] = useState(true)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [narrow, setNarrow] = useState(narrowScreen.matches)
@@ -48,6 +52,12 @@ export default function Sidebar() {
           <NavLink onClick={closeMobile} to="/digests"><Icon name="digests" />Сводки</NavLink>
           <NavLink onClick={closeMobile} to="/schedules"><Icon name="schedules" />Расписания</NavLink>
         </nav>
+        <div className="side-list" onClick={event => {
+          if (event.target instanceof Element && event.target.closest('a')) closeMobile()
+        }}>
+          {chat && <SessionList />}
+          {digests && <DigestGroups />}
+        </div>
         <ThemePicker />
       </div>
     </aside>
