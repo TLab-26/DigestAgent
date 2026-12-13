@@ -10,7 +10,7 @@
   --active: light-dark(#e1e4e8, #313131);
   --line: light-dark(#e2e4e6, #373737);
   --accent: #ffdd2d;
-  font: 15px/24px Arial, Helvetica, sans-serif;
+  font: 15px/24px 'Manrope Variable', Arial, Helvetica, sans-serif;
 }
 
 :root:has([data-theme="light"]) { color-scheme: light; }
