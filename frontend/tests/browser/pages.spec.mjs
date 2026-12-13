@@ -88,7 +88,15 @@ test('poll across failure, drain pages, deduplicate, update and open the same di
   const open = page.getByText('Читать полностью')
   await open.click()
   const modal = page.getByRole('dialog')
-  await expect(modal.getByRole('heading', { name: 'Выпуск' })).toBeFocused()
+  const heading = modal.getByRole('heading', { name: 'Выпуск' })
+  await expect(heading).toBeFocused()
+  await expect(heading).toHaveCSS('outline-style', 'none')
+  const close = modal.getByRole('button', { name: 'Закрыть' })
+  const background = await close.evaluate(node => getComputedStyle(node).backgroundColor)
+  await page.keyboard.press('Tab')
+  await expect(close).toBeFocused()
+  await expect(close).toHaveCSS('outline-style', 'none')
+  await expect(close).not.toHaveCSS('background-color', background)
   await expect(modal).toContainText('версия 2 обновлена')
   await page.keyboard.press('Escape')
   await expect(open).toBeFocused()
@@ -126,12 +134,47 @@ test('markdown, tool data and safe links', async ({ page }) => {
     row(3, text + '\n\n[Подробнее](/digests/42) [опасно](javascript:alert(1)) <button>HTML</button>'),
   ]) }))
   await page.goto('/chat/1')
-  await page.getByText('Вызов инструмента · search').click()
+  await expect(page.getByText('Вызов инструмента · search')).toBeHidden()
+  await page.getByText('Служебная информация').click()
+  await expect(page.getByText('Вызов инструмента · search')).toBeVisible()
+  await expect(page.getByText('Результат', { exact: true })).toBeVisible()
   await expect(page.locator('pre').first()).toContainText('Релиз')
   await expect(page.locator('.markdown li')).toHaveText('Вышла версия 2')
   await expect(page.locator('.markdown button, .markdown [href^="javascript:"]')).toHaveCount(0)
   await page.getByText('Подробнее').click()
   await expect(page.getByRole('alert')).toContainText('Сводка не найдена.')
+})
+
+test('copy only the answer, excluding schedule metadata and tool results', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-write', 'clipboard-read'])
+  const line = '- [id=1] «События за неделю» — cron `0 42 11 2 12 *`, источник CI'
+  await page.route('**/api/sessions/1/messages*', route => route.fulfill({ json: history([
+    row(1, 'Мои подписки', { role: 'user' }),
+    row(2, 'Проверяю', { toolCalls: [{ id: 'a', name: 'list', arguments: {} }] }),
+    row(3, 'Сырые данные\n'.repeat(100), { role: 'tool', toolCallId: 'a' }),
+    row(4, 'Подписки\n\n' + line),
+  ]) }))
+  await page.goto('/chat/1')
+  const copy = page.getByRole('button', { name: 'Скопировать ответ' })
+  await expect(copy).toHaveCount(1)
+  await expect(page.locator('.markdown li')).toHaveText('«События за неделю», источник CI')
+  await expect(page.getByText(/id=1/)).toBeHidden()
+  await page.getByText('Служебная информация').click()
+  await expect(page.getByText(/id=1/)).toBeVisible()
+  await expect(page.getByText('Служебная информация')).toBeInViewport()
+  await copy.click()
+  await expect(page.getByText('Скопировано')).toBeVisible()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Подписки\n\n- «События за неделю», источник CI')
+})
+
+test('clipboard unavailable leaves the answer readable', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }))
+  await page.route('**/api/sessions/1/messages*', route => route.fulfill({ json: history([row(1, text)]) }))
+  await page.goto('/chat/1')
+  await expect(page.getByText('Служебная информация')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Скопировать ответ' }).click()
+  await expect(page.getByText('Не удалось скопировать')).toBeVisible()
+  await expect(page.locator('.markdown li')).toHaveText('Вышла версия 2')
 })
 
 test('digest pagination, grouping and refreshing', async ({ page }) => {

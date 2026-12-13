@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { createSession, getHistory, sendMessage } from '../../api/chat'
@@ -7,7 +7,7 @@ import { id } from '../../api/schema'
 import { errorText, Failure } from '../../components/Content'
 import { EmptyState, ErrorState, Loading } from '../../components/PageStates'
 import { mergeItems, refreshHistory, running, type Timeline } from './history'
-import Message from './Message'
+import Message, { groupMessages } from './Message'
 
 function Conversation({ session }: { session?: string }) {
   const navigate = useNavigate()
@@ -142,12 +142,15 @@ function Conversation({ session }: { session?: string }) {
     const node = feed.current
     if (!node || !messages.current) return
     const observer = new ResizeObserver(() => {
+      // Keep the start of expanded tool output in view.
+      if (node.querySelector('.answer-details[open]')) return
       if (pinned.current) node.scrollTop = node.scrollHeight
     })
     observer.observe(messages.current)
     return () => observer.disconnect()
   }, [])
 
+  const groups = useMemo(() => groupMessages(data?.items ?? []), [data?.items])
   const disabled = send.isPending || waiting || (!!session && (!data || !!history.error))
   const pending = send.isPending || waiting
   return (
@@ -164,8 +167,8 @@ function Conversation({ session }: { session?: string }) {
               {older ? 'Загрузка…' : 'Показать предыдущие сообщения'}
             </button>}
             {olderError && <ErrorState message={olderError} />}
-            {data?.items.map(item =>
-              <Message key={item.id} item={item} update={item.digest ? data.updates[item.digest.id] : undefined} />)}
+            {groups.map(group =>
+              <Message key={group.id} group={group} update={group.item?.digest ? data?.updates[group.item.digest.id] : undefined} />)}
             {data && !data.items.length && !pending && <EmptyState message="В диалоге пока нет сообщений." />}
             {data?.latest?.status === 'failed' && <ErrorState message={data.latest.error?.message ?? 'Агент не смог ответить.'} />}
             {pending && <Loading message={send.isPending ? 'Отправляем сообщение…' : 'Агент готовит ответ…'} />}
@@ -179,8 +182,8 @@ function Conversation({ session }: { session?: string }) {
         {notice && <ErrorState message={notice} />}
         {!session && send.isPending && <Loading message="Отправляем сообщение…" />}
         <form className="composer" onSubmit={event => { event.preventDefault(); submit() }}>
-          <textarea aria-label="Сообщение" value={text} rows={2}
-            placeholder="Напишите агенту…" readOnly={send.isPending}
+          <textarea aria-label="Сообщение" value={text} rows={1}
+            placeholder="Написать сообщение…" readOnly={send.isPending}
             onChange={event => setText(event.target.value)}
             onKeyDown={event => {
               if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {

@@ -37,10 +37,7 @@ button, select {
 
 a { color: var(--link); }
 
-:focus-visible {
-  outline: 2px solid var(--link);
-  outline-offset: 2px;
-}
+:focus { outline: none; }
 
 aside {
   background: var(--sidebar);
@@ -103,16 +100,32 @@ nav .new-chat, nav .new-chat[aria-current] {
 nav .new-chat:hover { filter: brightness(0.96); }
 
 .theme {
+  position: relative;
   margin-top: auto;
-  padding: 8px 8px 8px 12px;
+  background: light-dark(#e9edf1, #303030);
+  border-radius: 11px;
 }
 
-.theme select {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: 14px;
-  min-height: 32px;
+.theme svg {
+  position: absolute;
+  width: 17px;
+  height: 17px;
+  pointer-events: none;
 }
+
+.theme svg:first-child { left: 12px; }
+.theme svg:last-child { right: 12px; }
+
+.theme select {
+  appearance: none;
+  width: 100%;
+  height: 44px;
+  border-radius: inherit;
+  padding: 0 32px 0 39px;
+  font-size: 14px;
+}
+
+.theme option { background: var(--background); color: var(--text); }
 
 aside:has(#panel[hidden]) :is(img, span) { display: none; }
 
@@ -244,39 +257,42 @@ dl { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 1
 .compose-area { padding-top: 0; }
 .composer {
   display: flex;
-  align-items: flex-end;
-  gap: 12px;
-  padding: 16px;
-  border-radius: 24px;
-  border: 1px solid var(--line);
-  background: var(--background);
-  box-shadow: 0 4px 18px #0000000d;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 14px 13px 19px;
+  border-radius: 20px;
+  border: 1px solid light-dark(#e0e2e4, #343434);
+  background: light-dark(#fff, #212121);
+  box-shadow: 0 4px 18px #0000000a;
 }
+
 .composer:focus-within { border-color: var(--muted); }
-textarea {
+.composer textarea {
   min-width: 0;
   flex: 1;
   font: inherit;
   color: inherit;
   background: transparent;
   border: none;
+  padding: 0;
   resize: none;
   field-sizing: content;
-  min-height: 56px;
+  min-height: 24px;
   max-height: 28dvh;
-  outline: none;
 }
-textarea::placeholder { color: var(--secondary); }
+.composer textarea::placeholder { color: var(--secondary); opacity: 1; }
 .send {
   border-radius: 50%;
-  width: 42px;
-  height: 42px;
+  flex: none;
+  width: 36px;
+  height: 36px;
   background: var(--accent);
   color: #333;
   display: grid;
   place-items: center;
 }
-.send:disabled { opacity: 1; color: #645700; }
+.send svg { width: 18px; height: 18px; stroke-width: 2.2; }
+.send:disabled { opacity: 1; }
 .user-message {
   align-self: flex-end;
   background: var(--sidebar);
@@ -311,4 +327,33 @@ dialog .caption { margin: 12px 0 24px; }
   h1 { font-size: 24px; }
   dl { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   dd { margin-bottom: 8px; }
+}
+
+.answer-details, .copy-answer { color: var(--muted); font-size: 13px; }
+.answer-details { margin-bottom: 8px; overflow-wrap: anywhere; }
+.answer-details summary, .copy-answer, .copy-answer button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.answer-details summary { width: fit-content; list-style: none; }
+.answer-details summary::-webkit-details-marker { display: none; }
+.answer-details svg, .copy-answer svg { width: 16px; height: 16px; }
+.answer-details[open] svg { transform: rotate(180deg); }
+.answer-details summary:hover { color: var(--text); }
+.copy-answer { margin: 6px 0 0 -7px; }
+.copy-answer button { padding: 7px; border-radius: 8px; }
+.copy-answer button:hover { background: var(--hover); color: var(--text); }
+
+/* Keyboard focus without a ring on programmatically focused headings. */
+#root :is(button, a, summary):focus-visible,
+#root .theme:has(select:focus-visible) {
+  background-color: var(--text);
+  color: var(--background);
+}
+
+.issue-row:focus-visible :is(strong, time, .caption) { color: inherit; }
+
+@media (forced-colors: active) {
+  :focus-visible:not([tabindex="-1"]) { outline: 2px solid Highlight; }
 }
