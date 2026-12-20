@@ -17,11 +17,14 @@ import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.model.tool.ToolCallingChatOptions;
 import org.springframework.ai.model.tool.ToolCallingManager;
 import org.springframework.ai.model.tool.ToolExecutionResult;
 import org.springframework.ai.tool.ToolCallback;
+import org.springframework.ai.tool.definition.ToolDefinition;
+import org.springframework.ai.tool.metadata.ToolMetadata;
 import org.springframework.ai.tool.method.MethodToolCallbackProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -32,16 +35,20 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Slf4j
 @Service
 public class AgentHarnessService {
 
+    private static final String CREATE_SCHEDULE = "create_schedule";
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm z");
 
     private final ChatModel chatModel;
@@ -119,11 +126,13 @@ public class AgentHarnessService {
             saveAssistantToolCallMessage(sessionId, assistantMessage.getText(), toolCallsJson, requestId);
 
             // 2. Выполняем инструменты через ToolCallingManager
-            ToolExecutionResult executionResult = toolCallingManager.executeToolCalls(prompt, response);
+            Set<String> persistedResponses = new HashSet<>();
+            Prompt executionPrompt = withAtomicScheduleCreation(prompt, assistantMessage, snapshot, requestId, persistedResponses);
+            ToolExecutionResult executionResult = toolCallingManager.executeToolCalls(executionPrompt, response);
             ToolResponseMessage toolResponseMessage = extractLastToolResponse(executionResult);
 
-            // 3. Сохраняем результат каждого инструмента в chat_messages (role = tool)
-            saveToolResponses(sessionId, toolResponseMessage, requestId);
+            // 3. Сохраняем только результаты, ещё не записанные атомарным callback-ом
+            saveToolResponses(sessionId, toolResponseMessage, requestId, persistedResponses);
 
             if (executionResult.returnDirect()) {
                 String directText = toolResponseMessage.getResponses().isEmpty()
@@ -184,20 +193,104 @@ public class AgentHarnessService {
         });
     }
 
-    private void saveToolResponses(Long sessionId, ToolResponseMessage toolResponseMessage, UUID requestId) {
+    /**
+     * Spring AI 2.0.1 вызывает callback-и последовательно в порядке tool_calls,
+     * но не передаёт ID отдельного вызова в ToolContext. Очередь принадлежит только этому шагу.
+     * Транзакция охватывает только create_schedule и сохранение его сериализованного ответа.
+     */
+    private Prompt withAtomicScheduleCreation(Prompt prompt, AssistantMessage assistant, TurnSnapshot snapshot,
+                                               UUID requestId, Set<String> persistedResponses) {
+        var calls = new ArrayDeque<AssistantMessage.ToolCall>();
+        Set<String> ids = new HashSet<>();
+        for (var call : assistant.getToolCalls()) {
+            if (call.id() == null || call.id().isBlank() || !ids.add(call.id())) {
+                throw new IllegalStateException("Некорректный или повторяющийся toolCallId");
+            }
+            if (CREATE_SCHEDULE.equals(call.name())) {
+                calls.add(call);
+            }
+        }
+        if (calls.isEmpty()) {
+            return prompt;
+        }
+        ToolCallingChatOptions options = (ToolCallingChatOptions) prompt.getOptions();
+        List<ToolCallback> callbacks = options.getToolCallbacks().stream()
+                .map(callback -> CREATE_SCHEDULE.equals(callback.getToolDefinition().name())
+                        ? atomicScheduleCallback(callback, calls, snapshot, requestId, persistedResponses)
+                        : callback)
+                .toList();
+        return new Prompt(prompt.getInstructions(), options.mutate().toolCallbacks(callbacks).build());
+    }
+
+    private ToolCallback atomicScheduleCallback(ToolCallback delegate, ArrayDeque<AssistantMessage.ToolCall> calls,
+                                                TurnSnapshot snapshot, UUID requestId, Set<String> persistedResponses) {
+        return new ToolCallback() {
+            @Override
+            public ToolDefinition getToolDefinition() {
+                return delegate.getToolDefinition();
+            }
+
+            @Override
+            public ToolMetadata getToolMetadata() {
+                return delegate.getToolMetadata();
+            }
+
+            @Override
+            public String call(String arguments) {
+                throw new IllegalStateException("create_schedule требует ToolContext");
+            }
+
+            @Override
+            public String call(String arguments, ToolContext context) {
+                AssistantMessage.ToolCall call = calls.removeFirst();
+                String expected = call.arguments() == null || call.arguments().isBlank() ? "{}" : call.arguments();
+                if (!expected.equals(arguments)) {
+                    throw new IllegalStateException("Нарушен порядок вызовов create_schedule");
+                }
+                AtomicToolResult result = transactionOperations.execute(status -> {
+                    ChatSession session = sessionRepository.findByIdAndUserId(snapshot.sessionId(), snapshot.userId())
+                            .orElseThrow(() -> new IllegalArgumentException("Исходный диалог не найден"));
+                    String content = delegate.call(arguments, context);
+                    // SchedulerTools возвращает понятную ошибку валидации, но ScheduleService уже
+                    // пометил общую транзакцию rollback-only. Ошибку запишет обычный путь Harness.
+                    if (status.isRollbackOnly()) {
+                        status.setRollbackOnly();
+                        return new AtomicToolResult(content, false);
+                    }
+                    saveToolResponse(session, call.id(), content, requestId);
+                    return new AtomicToolResult(content, true);
+                });
+                if (result.persisted()) {
+                    persistedResponses.add(call.id());
+                }
+                return result.content();
+            }
+        };
+    }
+
+    private record AtomicToolResult(String content, boolean persisted) {}
+
+    private void saveToolResponses(Long sessionId, ToolResponseMessage toolResponseMessage, UUID requestId,
+                                   Set<String> persistedResponses) {
         transactionOperations.executeWithoutResult(status -> {
             ChatSession session = sessionRepository.findById(sessionId)
                     .orElseThrow(() -> new IllegalArgumentException("Сессия не найдена: " + sessionId));
             for (ToolResponseMessage.ToolResponse resp : toolResponseMessage.getResponses()) {
-                messageRepository.save(ChatMessage.builder()
-                        .session(session)
-                        .role(MessageRole.tool)
-                        .toolCallId(resp.id())
-                        .content(resp.responseData())
-                        .requestId(requestId)
-                        .build());
+                if (!persistedResponses.contains(resp.id())) {
+                    saveToolResponse(session, resp.id(), resp.responseData(), requestId);
+                }
             }
         });
+    }
+
+    private void saveToolResponse(ChatSession session, String toolCallId, String content, UUID requestId) {
+        messageRepository.save(ChatMessage.builder()
+                .session(session)
+                .role(MessageRole.tool)
+                .toolCallId(toolCallId)
+                .content(content)
+                .requestId(requestId)
+                .build());
     }
 
     private ChatMessage saveFinalAssistantMessage(Long sessionId, String content, UUID requestId) {

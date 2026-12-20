@@ -1,5 +1,6 @@
 package com.digest.agent.scheduler;
 
+import com.digest.agent.domain.entity.ChatSession;
 import com.digest.agent.domain.entity.McpServer;
 import com.digest.agent.domain.entity.Schedule;
 import com.digest.agent.domain.entity.User;
@@ -41,6 +42,18 @@ public class ScheduleService {
             String promptTemplate,
             Collection<Long> mcpServerIds
     ) {
+        return createSchedule(userId, title, cronExpression, promptTemplate, mcpServerIds, null);
+    }
+
+    @Transactional
+    public Schedule createSchedule(
+            Long userId,
+            String title,
+            String cronExpression,
+            String promptTemplate,
+            Collection<Long> mcpServerIds,
+            Long originSessionId
+    ) {
         requireUserId(userId);
         String normalizedTitle = requireNonBlank(title, "Название расписания не может быть пустым");
         String normalizedCron = requireNonBlank(cronExpression, "Cron-выражение не может быть пустым");
@@ -49,6 +62,9 @@ public class ScheduleService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new InvalidScheduleRequestException("Пользователь не найден: " + userId));
 
+        ChatSession originSession = originSessionId == null ? null
+                : chatSessionRepository.findByIdAndUserId(originSessionId, userId)
+                        .orElseThrow(() -> new InvalidScheduleRequestException("Исходный диалог не найден"));
         Set<McpServer> mcpServers = resolveMcpServers(userId, mcpServerIds);
 
         Schedule schedule = Schedule.builder()
@@ -58,6 +74,7 @@ public class ScheduleService {
                 .isActive(true)
                 .promptTemplate(normalizedPrompt)
                 .mcpServers(mcpServers)
+                .originSession(originSession)
                 .build();
 
         Instant nextRun = scheduleCalculator.nextRun(schedule, Instant.now());
