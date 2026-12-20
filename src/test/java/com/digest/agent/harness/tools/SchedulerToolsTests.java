@@ -158,7 +158,8 @@ class SchedulerToolsTests {
         assertTrue(response.contains("Все расписания"));
         assertTrue(response.contains("id=8"));
         assertTrue(response.contains("на паузе"));
-        assertTrue(response.contains("2026-11-21 18:00"));
+        assertTrue(response.contains("следующий запуск: не запланирован"));
+        assertFalse(response.contains("2026-11-21 18:00"));
     }
 
     @Test

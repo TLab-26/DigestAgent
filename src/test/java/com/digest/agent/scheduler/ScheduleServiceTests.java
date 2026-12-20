@@ -215,6 +215,25 @@ class ScheduleServiceTests {
     }
 
     @Test
+    void pausingClearsOldRunAndRetryAndResumingSchedulesOnlyFutureRun() {
+        Schedule schedule = Schedule.builder().id(7L).user(user(1L, "Europe/Moscow"))
+                .title("Подписка").cronExpression("0 0 9 * * *").promptTemplate("Промпт")
+                .isActive(true).nextRunAt(Instant.now().minusSeconds(3600))
+                .lockedUntil(Instant.now().plusSeconds(300)).build();
+        when(scheduleRepository.findByIdAndUserId(7L, 1L)).thenReturn(Optional.of(schedule));
+        when(scheduleRepository.save(any(Schedule.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.updateSchedule(1L, 7L, null, null, null, false, null);
+        assertFalse(schedule.isActive());
+        assertNull(schedule.getNextRunAt());
+        assertNull(schedule.getLockedUntil());
+        service.updateSchedule(1L, 7L, null, null, null, true, null);
+        assertTrue(schedule.isActive());
+        assertTrue(schedule.getNextRunAt().isAfter(Instant.now()));
+        assertNull(schedule.getLockedUntil());
+    }
+
+    @Test
     void updateScheduleRejectsMissingOrForeignSchedule() {
         when(scheduleRepository.findByIdAndUserId(99L, 1L)).thenReturn(Optional.empty());
 

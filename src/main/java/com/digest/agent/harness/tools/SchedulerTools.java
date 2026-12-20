@@ -176,7 +176,8 @@ public class SchedulerTools {
                 .append(schedule.getTitle())
                 .append(" | статус: ").append(state(schedule))
                 .append(" | cron: ").append(schedule.getCronExpression())
-                .append(" | следующий запуск: ").append(formatInstant(schedule.getNextRunAt(), zoneId));
+                .append(" | следующий запуск: ").append(formatInstant(schedule.isActive() && schedule.getDeletedAt() == null
+                        ? schedule.getNextRunAt() : null, zoneId));
 
         if (schedule.getLastRunAt() != null) {
             sb.append(" | последний запуск: ").append(formatInstant(schedule.getLastRunAt(), zoneId));

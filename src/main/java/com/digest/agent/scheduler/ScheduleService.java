@@ -161,6 +161,13 @@ public class ScheduleService {
         if (isActive != null) {
             reactivating = isActive && !schedule.isActive();
             schedule.setActive(isActive);
+            if (!isActive) {
+                schedule.setNextRunAt(null);
+                schedule.setLockedUntil(null);
+            } else if (reactivating) {
+                // Добровольная пауза завершает старый цикл планирования и его отсрочку.
+                schedule.setLockedUntil(null);
+            }
         }
 
         if (cronChanged || reactivating) {
