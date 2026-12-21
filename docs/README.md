@@ -22,12 +22,14 @@
     - [Диаграммы потоков данных (ДПД)](guides/data-flow-diagrams.md)
   - [Оформление коммитов](guides/commits.md)
   - [Разработка фронтенда](guides/frontend.md)
+  - [Запуск через Docker Compose](guides/launch.md)
 - Данные
   - [Мок-данные источников](mock-data/README.md)
 - Проект
   - [Исходное задание](project/overall-task.md)
   - [Вопросы заказчику](project/open-questions.md)
   - [Проверка поиска по истории сводок](project/embedding-questions.md)
+  - [Проверка сквозного сценария](project/e2e-verification.md)
   - [Отчёт заказчику](project/report-week-01.md)
   - Встречи
     - [21.10.2026](project/meetings/2026-10-21/summary.md)
