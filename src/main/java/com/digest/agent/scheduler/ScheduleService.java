@@ -85,7 +85,7 @@ public class ScheduleService {
     @Transactional(readOnly = true)
     public List<Schedule> listActiveSchedules(Long userId) {
         requireUserId(userId);
-        return scheduleRepository.findByUserIdAndActiveTrueAndDeletedAtIsNullOrderByNextRunAtAscIdAsc(userId);
+        return scheduleRepository.findByUserIdAndIsActiveTrueAndDeletedAtIsNullOrderByNextRunAtAscIdAsc(userId);
     }
 
     @Transactional(readOnly = true)
