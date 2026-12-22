@@ -18,36 +18,25 @@ WITH items AS (
     SELECT 'digest', d.id, d.chat_session_id, d.created_at
     FROM digests d
     WHERE d.chat_session_id IS NOT NULL
-), numbered AS (
+), numbered AS MATERIALIZED (
     SELECT kind, item_id, row_number() OVER (
         PARTITION BY session_id ORDER BY created_at, kind, item_id
     ) AS seq
     FROM items
+), updated_messages AS (
+    UPDATE chat_messages m
+    SET sequence = n.seq
+    FROM numbered n
+    WHERE n.kind = 'message'
+      AND n.item_id = m.id
+), updated_digests AS (
+    UPDATE digests d
+    SET sequence = n.seq
+    FROM numbered n
+    WHERE n.kind = 'digest'
+      AND n.item_id = d.id
 )
-UPDATE chat_messages m
-SET sequence = n.seq
-FROM numbered n
-WHERE n.kind = 'message'
-  AND n.item_id = m.id;
-
-WITH items AS (
-    SELECT 'message' AS kind, m.id AS item_id, m.session_id, m.created_at
-    FROM chat_messages m
-    UNION ALL
-    SELECT 'digest', d.id, d.chat_session_id, d.created_at
-    FROM digests d
-    WHERE d.chat_session_id IS NOT NULL
-), numbered AS (
-    SELECT kind, item_id, row_number() OVER (
-        PARTITION BY session_id ORDER BY created_at, kind, item_id
-    ) AS seq
-    FROM items
-)
-UPDATE digests d
-SET sequence = n.seq
-FROM numbered n
-WHERE n.kind = 'digest'
-  AND n.item_id = d.id;
+SELECT 1;
 
 CREATE UNIQUE INDEX uk_chat_messages_sequence
     ON chat_messages (session_id, sequence)

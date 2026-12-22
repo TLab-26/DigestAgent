@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -33,6 +34,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import org.awaitility.Awaitility;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -76,6 +79,8 @@ class ChatHistorySequenceTests {
     private UserService userService;
     @Autowired
     private TransactionOperations transactions;
+    @Autowired
+    private JdbcClient jdbcClient;
 
     @BeforeEach
     void clean() {
@@ -170,7 +175,7 @@ class ChatHistorySequenceTests {
                         .build());
             }));
             assertTrue(messageStarted.await(5, TimeUnit.SECONDS));
-            Thread.sleep(300);
+            awaitMessageWaitingForLock();
             assertFalse(messageFuture.isDone(), "сообщение не должно публиковаться до коммита сводки");
 
             allowCommit.countDown();
@@ -188,6 +193,90 @@ class ChatHistorySequenceTests {
                 .andExpect(jsonPath("$.items[0].sequence").value("4"))
                 .andExpect(jsonPath("$.items[1].content").value("Ответ агента"))
                 .andExpect(jsonPath("$.items[1].sequence").value("5"));
+    }
+
+    @Test
+    void messageGetsNextSequenceWhenDigestTransactionRollsBack() throws Exception {
+        User user = userService.getDefaultUser();
+        ChatSession session = createSession(user, "Диалог с откатом");
+        Long scheduleId = attachSchedule(user, session);
+        for (int number = 1; number <= 3; number++) {
+            saveMessage(session, "Запись " + number);
+        }
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch digestInserted = new CountDownLatch(1);
+        CountDownLatch allowRollback = new CountDownLatch(1);
+        CountDownLatch messageStarted = new CountDownLatch(1);
+        try {
+            Future<?> digestFuture = executor.submit(() -> {
+                try {
+                    transactions.executeWithoutResult(status -> {
+                        digestRepository.save(Digest.builder()
+                                .user(user)
+                                .schedule(scheduleRepository.findByIdAndUserId(scheduleId, user.getId()).orElseThrow())
+                                .title("Отменённая сводка")
+                                .content("Текст сводки")
+                                .build());
+                        digestInserted.countDown();
+                        await(allowRollback);
+                        status.setRollbackOnly();
+                    });
+                } catch (RuntimeException exception) {
+                    // откат ожидаем и проверяем по отсутствию записи в истории
+                }
+            });
+            assertTrue(digestInserted.await(5, TimeUnit.SECONDS));
+
+            Future<?> messageFuture = executor.submit(() -> transactions.executeWithoutResult(status -> {
+                messageStarted.countDown();
+                messageRepository.save(ChatMessage.builder()
+                        .session(session)
+                        .role(MessageRole.assistant)
+                        .content("Ответ агента")
+                        .build());
+            }));
+            assertTrue(messageStarted.await(5, TimeUnit.SECONDS));
+            awaitMessageWaitingForLock();
+            assertFalse(messageFuture.isDone(), "сообщение не должно публиковаться до отката сводки");
+
+            allowRollback.countDown();
+            digestFuture.get(5, TimeUnit.SECONDS);
+            messageFuture.get(5, TimeUnit.SECONDS);
+        } finally {
+            allowRollback.countDown();
+            executor.shutdownNow();
+        }
+
+        String url = "/api/sessions/" + session.getId() + "/messages";
+        mockMvc.perform(get(url).param("afterSequence", "3"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].kind").value("message"))
+                .andExpect(jsonPath("$.items[0].content").value("Ответ агента"))
+                .andExpect(jsonPath("$.items[0].sequence").value("4"))
+                .andExpect(jsonPath("$.nextAfterSequence").value("4"));
+
+        mockMvc.perform(get(url).param("afterSequence", "4"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items").isEmpty());
+
+        assertEquals(0, digestRepository.count());
+    }
+
+    private void awaitMessageWaitingForLock() {
+        Awaitility.await().atMost(5, TimeUnit.SECONDS).untilAsserted(() -> assertEquals(1, waitingInsertCount()));
+    }
+
+    private int waitingInsertCount() {
+        return jdbcClient.sql("""
+                        select count(*)
+                        from pg_locks
+                        where NOT granted
+                          and locktype = 'advisory'
+                        """)
+                .query(Integer.class)
+                .single();
     }
 
     private ChatSession createSession(User user, String title) {
