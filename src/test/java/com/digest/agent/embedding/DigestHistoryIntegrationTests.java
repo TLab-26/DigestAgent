@@ -554,6 +554,125 @@ class DigestHistoryIntegrationTests {
         }
     }
 
+    @Test
+    void scopesDigestHistorySearchToScheduleWhenScheduleIdProvided() {
+        User owner = user();
+        Schedule scheduleA = scheduleRepository.save(Schedule.builder().user(owner).title("Подписка A")
+                .cronExpression("0 0 9 * * *").promptTemplate("A").build());
+        Schedule scheduleB = scheduleRepository.save(Schedule.builder().user(owner).title("Подписка B")
+                .cronExpression("0 0 9 * * *").promptTemplate("B").build());
+
+        Digest digestA = digestRepository.save(Digest.builder().user(owner).schedule(scheduleA)
+                .title("Выпуск A").content("Факт A").indexedContentHash(OpenRouterEmbeddingClient.hash("Факт A")).build());
+        Digest digestB = digestRepository.save(Digest.builder().user(owner).schedule(scheduleB)
+                .title("Выпуск B").content("Факт B").indexedContentHash(OpenRouterEmbeddingClient.hash("Факт B")).build());
+        Digest oneOff = digestRepository.save(Digest.builder().user(owner).schedule(null)
+                .title("Разовая").content("Факт R").indexedContentHash(OpenRouterEmbeddingClient.hash("Факт R")).build());
+        digestRepository.save(Digest.builder().user(owner).schedule(scheduleB)
+                .title("Не проиндексирован B").content("Черновик B").build());
+
+        chunk(digestA, 0, vector(1, 0));
+        chunk(digestB, 0, vector(1, 0));
+        chunk(oneOff, 0, vector(1, 0));
+
+        var scoped = chunkRepository.search(owner.getId(), null, null, vectorLiteral(vector(1, 0)), scheduleA.getId());
+        assertFalse(scoped.partial());
+        assertEquals(List.of(digestA.getId()), scoped.matches().stream().map(m -> m.digestId()).toList());
+
+        var unscoped = chunkRepository.search(owner.getId(), null, null, vectorLiteral(vector(1, 0)), null);
+        assertTrue(unscoped.partial());
+        assertEquals(3, unscoped.matches().size());
+    }
+
+    @Test
+    void scheduledDigestUsesConfiguredSevenDayPeriodAndBothMcpAndRagTools() throws Exception {
+        User owner = user();
+        try (var serverA = new MockMcpServer(0);
+             var serverB = new MockMcpServer(0)) {
+            McpServer sourceA = mcpServerRepository.save(McpServer.builder().user(owner).name("Jira")
+                    .url(serverA.endpoint().toString()).build());
+            McpServer sourceB = mcpServerRepository.save(McpServer.builder().user(owner).name("News")
+                    .url(serverB.endpoint().toString()).build());
+
+            Schedule target = scheduleRepository.save(Schedule.builder().user(owner).title("Ежедневная за неделю")
+                    .cronExpression("0 0 9 * * *").periodHours(168)
+                    .promptTemplate("Собери изменения за неделю без повторов")
+                    .mcpServers(Set.of(sourceA, sourceB))
+                    .nextRunAt(Instant.now().minusSeconds(60)).build());
+            Schedule other = scheduleRepository.save(Schedule.builder().user(owner).title("Чужая подписка")
+                    .cronExpression("0 0 9 * * *").promptTemplate("Другое").build());
+
+            Digest previousTarget = digestRepository.save(Digest.builder().user(owner).schedule(target)
+                    .title("Прошлый выпуск").content("Прошлая сводка по DEMO-1")
+                    .indexedContentHash(OpenRouterEmbeddingClient.hash("Прошлая сводка по DEMO-1")).build());
+            Digest otherDigest = digestRepository.save(Digest.builder().user(owner).schedule(other)
+                    .title("Чужой выпуск").content("Секретный факт другой подписки")
+                    .indexedContentHash(OpenRouterEmbeddingClient.hash("Секретный факт другой подписки")).build());
+            var previousChunk = DigestChunk.builder().digest(previousTarget).user(owner).chunkIndex(0)
+                    .chunkText("Ранее DEMO-1 была в статусе Open").build();
+            previousChunk.setEmbeddingFromFloats(vector(1, 0));
+            chunkRepository.save(previousChunk);
+            var otherChunk = DigestChunk.builder().digest(otherDigest).user(owner).chunkIndex(0)
+                    .chunkText("Чужой факт другой подписки").build();
+            otherChunk.setEmbeddingFromFloats(vector(1, 0));
+            chunkRepository.save(otherChunk);
+
+            when(client.embed(argThat(input -> input != null && input.getFirst().startsWith("query: "))))
+                    .thenReturn(List.of(vector(1, 0)));
+            when(chatModel.call(any(Prompt.class))).thenAnswer(call -> {
+                Prompt prompt = call.getArgument(0);
+                var toolResponse = prompt.getInstructions().stream()
+                        .filter(ToolResponseMessage.class::isInstance)
+                        .map(ToolResponseMessage.class::cast)
+                        .reduce((first, last) -> last);
+                if (toolResponse.isPresent()) {
+                    var responses = toolResponse.get().getResponses();
+                    assertEquals(2, responses.size());
+                    String mcpReply = responses.stream().filter(r -> "list_updates".equals(r.name()))
+                            .findFirst().orElseThrow().responseData();
+                    String ragReply = responses.stream().filter(r -> "search_digest_history".equals(r.name()))
+                            .findFirst().orElseThrow().responseData();
+                    assertTrue(mcpReply.contains("DEMO-1: текущий статус Open"));
+                    assertTrue(ragReply.contains("Ранее DEMO-1 была в статусе Open"));
+                    assertFalse(ragReply.contains("Чужой факт другой подписки"));
+                    return answer("Итог: DEMO-1 (из MCP) и ранее была Open (из RAG).");
+                }
+                var userText = prompt.getInstructions().stream()
+                        .filter(UserMessage.class::isInstance)
+                        .map(message -> message.getText())
+                        .reduce((first, last) -> last).orElseThrow();
+                assertTrue(userText.contains("DEMO-1: текущий статус Open"));
+                return new ChatResponse(List.of(new Generation(AssistantMessage.builder()
+                        .toolCalls(List.of(
+                                new AssistantMessage.ToolCall("call-mcp", "function", "list_updates",
+                                        "{\"from\":\"2026-12-01T00:00:00Z\",\"to\":\"2026-12-08T00:00:00Z\"}"),
+                                new AssistantMessage.ToolCall("call-rag", "function", "search_digest_history",
+                                        "{\"query\":\"DEMO-1\"}")
+                        )).build())));
+            });
+
+            schedulerRunner.run(target.getId());
+
+            for (MockMcpServer server : List.of(serverA, serverB)) {
+                var calls = server.listUpdatesCalls();
+                assertEquals(2, calls.size(), "Ожидался начальный опрос и дополнительный вызов инструмента модели");
+                var initial = calls.getFirst();
+                var duration = java.time.Duration.between(
+                        Instant.parse(initial.get("from")), Instant.parse(initial.get("to")));
+                assertEquals(java.time.Duration.ofDays(7), duration);
+            }
+
+            var savedDigests = digestRepository.findAll().stream()
+                    .filter(d -> d.getSchedule() != null && target.getId().equals(d.getSchedule().getId())
+                            && !previousTarget.getId().equals(d.getId()))
+                    .toList();
+            assertEquals(1, savedDigests.size());
+            String content = savedDigests.getFirst().getContent();
+            assertTrue(content.contains("из MCP"));
+            assertTrue(content.contains("из RAG"));
+        }
+    }
+
     private ChatResponse historyAnswer(String body) {
         JsonNode result = mapper.readTree(body);
         assertEquals("ok", result.path("status").asString());
