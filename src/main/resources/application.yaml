@@ -61,9 +61,9 @@ digest:
     batch-size: ${EMBEDDING_BATCH_SIZE:20}
     min-score: ${EMBEDDING_MIN_SCORE:0.60}
     index-pool:
-      # Один поток по умолчанию; размеры настраиваются под лимит провайдера.
-      core-size: ${EMBEDDING_INDEX_CORE_SIZE:1}
-      max-size: ${EMBEDDING_INDEX_MAX_SIZE:1}
+      # Без явной настройки core-size равен меньшему из 4 и max-size.
+      core-size: ${EMBEDDING_INDEX_CORE_SIZE:}
+      max-size: ${EMBEDDING_INDEX_MAX_SIZE:4}
       queue-capacity: ${EMBEDDING_INDEX_QUEUE_CAPACITY:20}
   scheduler:
     poll-delay-ms: ${SCHEDULER_POLL_DELAY_MS:10000}
