@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="760" viewBox="0 0 1000 760" role="img" aria-labelledby="title desc"><title id="title">История сводок и диалога: варианты использования</title><desc id="desc">Повторные фигурки обозначают одних и тех же акторов. Стрелка обозначает инициатора, линия обозначает участника.</desc><defs><marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10" fill="none" stroke="#273142" stroke-width="1.5"/></marker></defs><rect width="1000" height="760" fill="white"/><g font-family="Arial, sans-serif" font-size="16" fill="#182332">
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000" role="img" aria-labelledby="title desc"><title id="title">История сводок и диалога: варианты использования</title><desc id="desc">Повторные фигурки обозначают одних и тех же акторов. Стрелка обозначает инициатора, линия обозначает участника.</desc><defs><marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10" fill="none" stroke="#273142" stroke-width="1.5"/></marker></defs><rect width="1000" height="1000" fill="white"/><g font-family="Arial, sans-serif" font-size="16" fill="#182332">
 <text x="40" y="35" font-size="22" font-weight="bold">История сводок и диалога</text>
 <text x="40" y="63" font-size="13" fill="#526174">Стрелка обозначает инициатора. Линия обозначает участника. Фигурки повторяют одну роль.</text>
 <path data-actor="Пользователь" data-use-case="UC-012" data-role="initiator" d="M125,210.0L260,210.0" fill="none" stroke="#273142" stroke-width="1.5" marker-end="url(#arrow)"/>
@@ -26,4 +26,12 @@
 <text x="450" y="653.0" text-anchor="middle">Просмотреть историю диалога</text>
 <text x="450" y="733.0" text-anchor="middle" font-size="13" fill="#526174">Предложение</text></g>
 <path d="M35,756H965" stroke="#e5e8ec"/>
+<path data-actor="Пользователь" data-use-case="UC-017" data-role="initiator" d="M125,870.0L260,870.0" fill="none" stroke="#273142" stroke-width="1.5" marker-end="url(#arrow)"/>
+<g stroke="#273142" fill="none" stroke-width="1.6"><circle cx="100" cy="845.0" r="10"/><path d="M100,855.0v30m-20,-20h40m-20,20l-17,21m17,-21l17,21"/></g><text x="100" y="927.0" text-anchor="middle">Пользователь</text>
+<path data-actor="Агент" data-use-case="UC-017" data-role="participant" d="M825,870.0L640,870.0" fill="none" stroke="#273142" stroke-width="1.5"/>
+<g stroke="#273142" fill="none" stroke-width="1.6"><circle cx="850" cy="845.0" r="10"/><path d="M850,855.0v30m-20,-20h40m-20,20l-17,21m17,-21l17,21"/></g><text x="850" y="927.0" text-anchor="middle">Агент</text>
+<g data-use-case="UC-017"><ellipse cx="450" cy="870.0" rx="190" ry="59" fill="white" stroke="#273142" stroke-width="1.6"/><text x="450" y="842.0" text-anchor="middle" font-size="13" fill="#526174">UC-017</text>
+<text x="450" y="873.0" text-anchor="middle">Настроить правила диалога</text>
+<text x="450" y="953.0" text-anchor="middle" font-size="13" fill="#526174">Предложение</text></g>
+<path d="M35,976H965" stroke="#e5e8ec"/>
 </g></svg>
