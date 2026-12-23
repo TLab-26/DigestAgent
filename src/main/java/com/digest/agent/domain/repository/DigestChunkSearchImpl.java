@@ -28,7 +28,7 @@ public class DigestChunkSearchImpl implements DigestChunkSearch {
 
     @Override
     @Transactional(readOnly = true, timeoutString = "${digest.embedding.search-timeout-seconds:3}")
-    public Result search(Long userId, Instant from, Instant until, String vector) {
+    public Result search(Long userId, Instant from, Instant until, String vector, Long scheduleId) {
         var rows = jdbcClient.sql("""
                 WITH scoped AS MATERIALIZED (
                     SELECT id, indexed_content_hash
@@ -36,6 +36,7 @@ public class DigestChunkSearchImpl implements DigestChunkSearch {
                     WHERE user_id = :userId AND content !~ '^[[:space:]]*$'
                       AND (CAST(:fromDate AS timestamptz) IS NULL OR created_at >= :fromDate)
                       AND (CAST(:untilDate AS timestamptz) IS NULL OR created_at < :untilDate)
+                      AND (CAST(:scheduleId AS bigint) IS NULL OR schedule_id = :scheduleId)
                 ), nearest AS MATERIALIZED (
                     SELECT c.id AS chunk_id, d.id AS digest_id, c.chunk_index,
                            1 - (c.embedding <=> CAST(:vector AS vector)) AS score
@@ -59,6 +60,7 @@ public class DigestChunkSearchImpl implements DigestChunkSearch {
                 .param("userId", userId)
                 .param("fromDate", utc(from), Types.TIMESTAMP_WITH_TIMEZONE)
                 .param("untilDate", utc(until), Types.TIMESTAMP_WITH_TIMEZONE)
+                .param("scheduleId", scheduleId, Types.BIGINT)
                 .param("vector", vector)
                 .param("minScore", minScore)
                 .query((result, rowNum) -> {
