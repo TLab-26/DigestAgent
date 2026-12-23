@@ -3,7 +3,6 @@ package com.digest.agent.service;
 import com.digest.agent.domain.entity.Digest;
 import com.digest.agent.domain.entity.Schedule;
 import com.digest.agent.domain.entity.User;
-import com.digest.agent.domain.repository.ChatMessageRepository;
 import com.digest.agent.domain.repository.ChatSessionRepository;
 import com.digest.agent.domain.repository.DigestChunkRepository;
 import com.digest.agent.domain.repository.DigestRepository;
@@ -28,50 +27,23 @@ public class DigestService {
     private final DigestChunkRepository chunkRepository;
     private final DigestIndexWorker indexWorker;
     private final ChatSessionRepository chatSessionRepository;
-    private final ChatMessageRepository messageRepository;
 
     @Transactional
     public Digest save(User user, Schedule schedule, String title, String content) {
         if (schedule != null && !Objects.equals(schedule.getUser().getId(), user.getId())) {
             throw new IllegalArgumentException("Расписание принадлежит другому пользователю");
         }
-        Instant createdAt = publicationTime(schedule);
         Digest saved = digestRepository.save(Digest.builder()
                 .user(user)
                 .schedule(schedule)
                 .title(title)
                 .content(content)
-                .createdAt(createdAt)
                 .build());
         if (schedule != null && schedule.getOriginSession() != null) {
-            chatSessionRepository.touch(schedule.getOriginSession().getId(), createdAt);
+            chatSessionRepository.touch(schedule.getOriginSession().getId(), Instant.now());
         }
         indexAfterCommit(saved.getId(), user.getId());
         return saved;
-    }
-
-    private Instant publicationTime(Schedule schedule) {
-        Instant now = Instant.now();
-        if (schedule == null || schedule.getOriginSession() == null) {
-            return now;
-        }
-        Long sessionId = schedule.getOriginSession().getId();
-        Instant last = newest(messageRepository.findLastCreatedAt(sessionId),
-                digestRepository.findLastCreatedAtForSession(sessionId));
-        if (last == null || now.isAfter(last)) {
-            return now;
-        }
-        return last.plusNanos(1_000);
-    }
-
-    private static Instant newest(Instant first, Instant second) {
-        if (first == null) {
-            return second;
-        }
-        if (second == null) {
-            return first;
-        }
-        return first.isAfter(second) ? first : second;
     }
 
     @Transactional
