@@ -11,6 +11,13 @@ class DigestIndexConfigurationTests {
     private final DigestIndexConfiguration configuration = new DigestIndexConfiguration();
 
     @Test
+    void defaultsToFourThreadsWithinConfiguredMaximum() {
+        assertEquals(4, configuration.digestIndexExecutor(null, 4, 20).getCorePoolSize());
+        assertEquals(2, configuration.digestIndexExecutor(null, 2, 20).getCorePoolSize());
+        assertEquals(4, configuration.digestIndexExecutor(null, 8, 20).getCorePoolSize());
+    }
+
+    @Test
     void appliesConfiguredPoolSizes() {
         ThreadPoolTaskExecutor executor = configuration.digestIndexExecutor(4, 4, 20);
 

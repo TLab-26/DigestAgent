@@ -1,5 +1,6 @@
 package com.digest.agent.embedding;
 
+import com.digest.agent.config.DigestIndexConfiguration;
 import com.digest.agent.domain.entity.Digest;
 import com.digest.agent.domain.entity.DigestChunk;
 import com.digest.agent.domain.entity.McpServer;
@@ -20,6 +21,9 @@ import com.digest.agent.service.DigestService;
 import com.digest.agent.service.UserService;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.AdditionalAnswers;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.ToolResponseMessage;
@@ -61,6 +65,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -82,6 +87,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Testcontainers
 class DigestHistoryIntegrationTests {
+
+    private static final String BENCH_MODEL = "nvidia/nemotron-3.5-embed-1b";
 
     @Container
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(
@@ -138,6 +145,78 @@ class DigestHistoryIntegrationTests {
     private DigestIndexWorker worker;
     @MockitoBean
     private ChatModel chatModel;
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "INDEX_BENCH_THREADS", matches = "1|2|4")
+    void measureLiveIndexing() throws Exception {
+        var client = new OpenRouterEmbeddingClient(mapper, providerState, "https://openrouter.ai/api/v1",
+                System.getenv("OPENAI_API_KEY"), BENCH_MODEL);
+        measureIndexing(client, Integer.parseInt(System.getenv("INDEX_BENCH_THREADS")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 2, 4})
+    void indexesDigestsWithBoundedPool(int threads) throws Exception {
+        var requests = new AtomicInteger();
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        float[] vector = new float[2048];
+        vector[0] = 1;
+        byte[] response = mapper.writeValueAsBytes(Map.of("model", BENCH_MODEL,
+                "data", List.of(Map.of("index", 0, "embedding", vector))));
+        server.createContext("/api/v1/embeddings", exchange -> {
+            try (exchange) {
+                exchange.getRequestBody().readAllBytes();
+                requests.incrementAndGet();
+                try {
+                    Thread.sleep(250);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+                exchange.sendResponseHeaders(200, response.length);
+                exchange.getResponseBody().write(response);
+            }
+        });
+        try (var handlers = Executors.newFixedThreadPool(8)) {
+            server.setExecutor(handlers);
+            server.start();
+            try {
+                var client = new OpenRouterEmbeddingClient(mapper, providerState,
+                        "http://127.0.0.1:" + server.getAddress().getPort() + "/api/v1", "test-key", BENCH_MODEL);
+                measureIndexing(client, threads);
+                assertEquals(8, requests.get());
+            } finally {
+                server.stop(0);
+            }
+        }
+    }
+
+    private void measureIndexing(OpenRouterEmbeddingClient embeddingClient, int threads) throws Exception {
+        var indexer = new DigestIndexService(digestRepository, chunkRepository, transactions,
+                embeddingClient, embeddingText, 60_000);
+        User owner = user();
+        var ids = IntStream.rangeClosed(1, 8).mapToObj(i -> digestService.save(owner, null, "Aurora " + i,
+                "Сборка Aurora " + i + " прошла проверку. Выпуск запланирован на " + i + " декабря.").getId())
+                .toList();
+        var pool = new DigestIndexConfiguration().digestIndexExecutor(threads, threads, 20);
+        pool.initialize();
+        try {
+            var runner = new DigestIndexWorker(indexer, digestRepository, embeddingClient, pool, 20);
+            long start = System.nanoTime();
+            for (Long id : ids) {
+                assertTrue(runner.submit(id, owner.getId()));
+            }
+            pool.getThreadPoolExecutor().shutdown();
+            assertTrue(pool.getThreadPoolExecutor().awaitTermination(210, TimeUnit.SECONDS));
+            long elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+            long indexed = digestRepository.findAllById(ids).stream()
+                    .filter(digest -> digest.getIndexedContentHash() != null).count();
+            System.out.printf("Index benchmark threads=%d elapsedMs=%d indexed=%d%n", threads, elapsed, indexed);
+            assertEquals(ids.size(), indexed);
+        } finally {
+            pool.destroy();
+        }
+    }
 
     @Test
     void failedGenerationIsDeferredUntilRetryTime() {
