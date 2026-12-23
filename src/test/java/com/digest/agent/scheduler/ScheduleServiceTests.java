@@ -73,7 +73,72 @@ class ScheduleServiceTests {
         assertNotNull(created.getNextRunAt());
         assertEquals(9, created.getNextRunAt().atZone(ZoneId.of("Europe/Samara")).getHour());
         assertEquals(Set.of(jira), created.getMcpServers());
+        assertEquals(24, created.getPeriodHours());
         verify(scheduleRepository).save(any(Schedule.class));
+    }
+
+    @Test
+    void createScheduleStoresExplicitPeriodHoursIndependentlyOfCron() {
+        User user = user(1L, "Europe/Samara");
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(scheduleRepository.save(any(Schedule.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Schedule created = service.createSchedule(
+                1L,
+                "Ежедневная сводка за неделю",
+                "0 0 9 * * *",
+                "Собери события за неделю",
+                null,
+                168
+        );
+
+        assertEquals("0 0 9 * * *", created.getCronExpression());
+        assertEquals(168, created.getPeriodHours());
+    }
+
+    @Test
+    void createScheduleRejectsInvalidPeriodHours() {
+        User user = user(1L, "Europe/Moscow");
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+
+        assertThrows(InvalidScheduleRequestException.class, () ->
+                service.createSchedule(1L, "Title", "0 0 9 * * *", "Prompt", null, 0));
+        assertThrows(InvalidScheduleRequestException.class, () ->
+                service.createSchedule(1L, "Title", "0 0 9 * * *", "Prompt", null, -5));
+        assertThrows(InvalidScheduleRequestException.class, () ->
+                service.createSchedule(1L, "Title", "0 0 9 * * *", "Prompt", null, 8761));
+
+        verify(scheduleRepository, never()).save(any());
+    }
+
+    @Test
+    void updateScheduleUpdatesPeriodHoursAndPreservesWhenNull() {
+        User user = user(1L, "Europe/Moscow");
+        Schedule existing = Schedule.builder()
+                .id(7L)
+                .user(user)
+                .title("Title")
+                .cronExpression("0 0 9 * * *")
+                .promptTemplate("Prompt")
+                .isActive(true)
+                .periodHours(24)
+                .mcpServers(new HashSet<>())
+                .build();
+        when(scheduleRepository.findByIdAndUserId(7L, 1L)).thenReturn(Optional.of(existing));
+        when(scheduleRepository.save(any(Schedule.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Schedule updated = service.updateSchedule(1L, 7L, null, null, null, null, null, 168);
+        assertEquals(168, updated.getPeriodHours());
+
+        Schedule preserved = service.updateSchedule(1L, 7L, "Renamed", null, null, null, null, null);
+        assertEquals(168, preserved.getPeriodHours());
+
+        assertThrows(InvalidScheduleRequestException.class, () ->
+                service.updateSchedule(1L, 7L, null, null, null, null, null, 0));
+        assertThrows(InvalidScheduleRequestException.class, () ->
+                service.updateSchedule(1L, 7L, null, null, null, null, null, -1));
+        assertThrows(InvalidScheduleRequestException.class, () ->
+                service.updateSchedule(1L, 7L, null, null, null, null, null, 8761));
     }
 
     @Test

@@ -44,13 +44,15 @@ public class SchedulerTools {
             String promptTemplate,
             @ToolParam(required = false, description = "Список ID подключённых MCP-серверов пользователя (можно узнать через list_mcp_servers). Можно не указывать.")
             List<Long> mcpServerIds,
+            @ToolParam(required = false, description = "Период сбора данных для сводки в часах (не зависит от частоты запуска по cron). По умолчанию 24 (сутки). Примеры: 24 — за сутки, 72 — за 3 суток, 168 — за неделю (7 суток), 720 — за 30 суток.")
+            Integer periodHours,
             ToolContext toolContext
     ) {
         Long userId = requireUserId(toolContext);
         ZoneId zoneId = resolveZoneId(toolContext);
         try {
             Schedule created = scheduleService.createSchedule(
-                    userId, title, cronExpression, promptTemplate, mcpServerIds
+                    userId, title, cronExpression, promptTemplate, mcpServerIds, periodHours
             );
             Object rawSession = toolContext == null ? null
                     : toolContext.getContext().get(DigestAgentTools.CTX_SESSION_ID);
@@ -138,7 +140,7 @@ public class SchedulerTools {
 
     @Tool(name = "update_schedule",
           description = "Редактирует существующее расписание текущего пользователя по ID: "
-                  + "можно изменить название, 6-польный Spring cron, шаблон промпта, привязанные MCP-серверы "
+                  + "можно изменить название, 6-польный Spring cron, период сбора данных (periodHours), шаблон промпта, привязанные MCP-серверы "
                   + "или поставить расписание на паузу / возобновить (isActive). Непереданные поля сохраняют прежние значения.")
     public String updateSchedule(
             @ToolParam(description = "ID расписания, которое нужно изменить")
@@ -153,13 +155,15 @@ public class SchedulerTools {
             Boolean isActive,
             @ToolParam(required = false, description = "Новый список ID MCP-серверов пользователя (полностью заменяет текущий список)")
             List<Long> mcpServerIds,
+            @ToolParam(required = false, description = "Новый период сбора данных для сводки в часах (например: 24 — сутки, 168 — неделя). Не зависит от частоты запуска по cron.")
+            Integer periodHours,
             ToolContext toolContext
     ) {
         Long userId = requireUserId(toolContext);
         ZoneId zoneId = resolveZoneId(toolContext);
         try {
             Schedule updated = scheduleService.updateSchedule(
-                    userId, scheduleId, title, cronExpression, promptTemplate, isActive, mcpServerIds
+                    userId, scheduleId, title, cronExpression, promptTemplate, isActive, mcpServerIds, periodHours
             );
             return "Расписание обновлено:\n" + formatSchedule(updated, zoneId);
         } catch (InvalidScheduleCronException exception) {
@@ -176,6 +180,7 @@ public class SchedulerTools {
                 .append(schedule.getTitle())
                 .append(" | статус: ").append(state(schedule))
                 .append(" | cron: ").append(schedule.getCronExpression())
+                .append(" | период: ").append(formatPeriod(schedule.getPeriodHours()))
                 .append(" | следующий запуск: ").append(formatInstant(schedule.getNextRunAt(), zoneId));
 
         if (schedule.getLastRunAt() != null) {
@@ -201,6 +206,13 @@ public class SchedulerTools {
             return "удалено";
         }
         return schedule.isActive() ? "активно" : "на паузе";
+    }
+
+    private String formatPeriod(int hours) {
+        if (hours % 24 == 0) {
+            return hours + " ч (" + (hours / 24) + " сут.)";
+        }
+        return hours + " ч";
     }
 
     private String formatInstant(Instant instant, ZoneId zoneId) {

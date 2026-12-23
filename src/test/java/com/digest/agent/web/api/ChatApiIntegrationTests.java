@@ -731,7 +731,7 @@ class ChatApiIntegrationTests {
         ChatSession session = createSession("Диалог с агентом");
 
         String reply = schedulerTools.createSchedule("Дайджест по релизам", "0 0 9 * * *",
-                "Собери сводку", List.of(), new ToolContext(Map.of(
+                "Собери сводку", List.of(), null, new ToolContext(Map.of(
                         DigestAgentTools.CTX_USER_ID, user.getId(),
                         DigestAgentTools.CTX_TIMEZONE, user.getTimezone(),
                         DigestAgentTools.CTX_SESSION_ID, session.getId())));
