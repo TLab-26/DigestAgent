@@ -571,6 +571,14 @@ class AgentHarnessServiceTests {
                 .map(cb -> cb.getToolDefinition().name())
                 .collect(Collectors.toSet());
         assertEquals(Set.of("search_digest_history", "list_updates"), toolNames);
+        String historyToolDescription = options.getToolCallbacks().stream()
+                .filter(cb -> "search_digest_history".equals(cb.getToolDefinition().name()))
+                .findFirst()
+                .orElseThrow()
+                .getToolDefinition()
+                .description();
+        assertTrue(historyToolDescription.contains("развёрнутый содержательный запрос"));
+        assertTrue(historyToolDescription.contains("а не только код задачи"));
         assertEquals(7L, options.getToolContext().get(DigestAgentTools.CTX_USER_ID));
         assertEquals("Europe/Samara", options.getToolContext().get(DigestAgentTools.CTX_TIMEZONE));
         assertEquals(42L, options.getToolContext().get(DigestAgentTools.CTX_SCHEDULE_ID));

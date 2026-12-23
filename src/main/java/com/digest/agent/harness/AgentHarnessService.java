@@ -341,10 +341,11 @@ public class AgentHarnessService {
 
         @Tool(name = "search_digest_history", description = """
                 Ищет сведения в прошлых выпусках текущей подписки, чтобы выделить изменения и избежать повторов.
+                Передавай в query развёрнутый содержательный запрос по ключевым темам сводки (тема, суть изменений, сервисы, задачи), а не только код задачи.
                 При partial часть сводок пока недоступна для поиска. При ok с пустым matches подходящих выпусков нет.
                 """)
         public HistoryResponse searchDigestHistory(
-                @ToolParam(description = "Поисковый запрос по прошлым выпускам подписки") String query,
+                @ToolParam(description = "Развёрнутый содержательный запрос по ключевым темам сводки (тема, суть изменений, сервисы, задачи), а не только код задачи") String query,
                 @ToolParam(required = false, description = "Начало периода YYYY-MM-DD включительно") String from,
                 @ToolParam(required = false, description = "Конец периода YYYY-MM-DD исключительно") String until,
                 ToolContext toolContext) {
