@@ -57,7 +57,8 @@ class DigestIndexWorkerTests {
             verify(service, never()).index(rejected, 2L);
 
             release.countDown();
-            await().atMost(5, TimeUnit.SECONDS).until(() -> pool.getActiveCount() == 0 && pool.getQueueSize() == 0);
+            await().atMost(5, TimeUnit.SECONDS)
+                    .until(() -> pool.getThreadPoolExecutor().getCompletedTaskCount() == queued);
             var pending = mock(DigestRepository.PendingDigest.class);
             when(pending.getDigestId()).thenReturn(rejected);
             when(pending.getUserId()).thenReturn(2L);

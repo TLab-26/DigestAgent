@@ -31,6 +31,7 @@ class DigestIndexConfigurationTests {
     @Test
     void rejectsInvalidPoolSizes() {
         assertThrows(IllegalArgumentException.class, () -> configuration.digestIndexExecutor(0, 1, 20));
+        assertThrows(IllegalArgumentException.class, () -> configuration.digestIndexExecutor(null, 0, 20));
         assertThrows(IllegalArgumentException.class, () -> configuration.digestIndexExecutor(4, 2, 20));
         assertThrows(IllegalArgumentException.class, () -> configuration.digestIndexExecutor(1, 1, -1));
     }
