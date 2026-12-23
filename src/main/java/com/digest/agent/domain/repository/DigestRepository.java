@@ -6,7 +6,6 @@ import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
@@ -36,12 +35,6 @@ public interface DigestRepository extends JpaRepository<Digest, Long> {
 
     @Query("select coalesce(max(d.id), 0) from Digest d")
     long maxDigestId();
-
-    @Query("""
-            select max(d.createdAt) from Digest d
-            where d.schedule.originSession.id = :sessionId
-            """)
-    Instant findLastCreatedAtForSession(@Param("sessionId") Long sessionId);
 
     @Query(value = """
             SELECT id AS "digestId", user_id AS "userId"

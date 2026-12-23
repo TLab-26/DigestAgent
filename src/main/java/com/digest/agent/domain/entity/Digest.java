@@ -47,6 +47,12 @@ public class Digest {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
+    @Column(name = "sequence", insertable = false, updatable = false)
+    private Long sequence;
+
+    @Column(name = "chat_session_id", insertable = false, updatable = false)
+    private Long chatSessionId;
+
     @PrePersist
     protected void onCreate() {
         if (createdAt == null) {

@@ -66,6 +66,9 @@ public class ChatMessage {
     @Column(name = "updated_at")
     private Instant updatedAt;
 
+    @Column(name = "sequence", insertable = false, updatable = false)
+    private Long sequence;
+
     @Builder.Default
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();

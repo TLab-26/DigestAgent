@@ -25,18 +25,20 @@ public class HistoryQuery {
             WITH items AS (
                 SELECT m.id AS item_id, 'message' AS kind, m.created_at, m.role::text AS role,
                        m.content, m.tool_calls::text AS tool_calls, m.tool_call_id, m.request_id,
+                       m.sequence AS seq,
                        NULL::bigint AS digest_id, NULL::varchar AS digest_title,
                        NULL::bigint AS digest_schedule_id, NULL::varchar AS digest_schedule_title
                 FROM chat_messages m
                 WHERE m.session_id = :sessionId
+                  AND m.sequence IS NOT NULL
                 UNION ALL
                 SELECT d.id, 'digest', d.created_at, 'assistant', d.content, NULL, NULL, NULL,
+                       d.sequence,
                        d.id, d.title, d.schedule_id, s.title
                 FROM digests d
                 JOIN schedules s ON s.id = d.schedule_id
-                WHERE s.origin_session_id = :sessionId
-            ), numbered AS (
-                SELECT *, row_number() OVER (ORDER BY created_at, kind, item_id) AS seq FROM items
+                WHERE d.chat_session_id = :sessionId
+                  AND d.sequence IS NOT NULL
             )
             """;
 
@@ -94,18 +96,18 @@ public class HistoryQuery {
         }
 
         return new ApiDtos.HistoryPageDto(items, nextBefore, nextAfter, more,
-                latestRequest(sessionId, user.getTimezone()));
+                latestRequest(sessionId));
     }
 
-    public ApiDtos.ChatRequestDto latestRequest(Long sessionId, String timezone) {
-        return requestBy(sessionId, null, timezone);
+    public ApiDtos.ChatRequestDto latestRequest(Long sessionId) {
+        return requestBy(sessionId, null);
     }
 
-    public ApiDtos.ChatRequestDto request(Long sessionId, UUID requestId, String timezone) {
-        return requestBy(sessionId, requestId, timezone);
+    public ApiDtos.ChatRequestDto request(Long sessionId, UUID requestId) {
+        return requestBy(sessionId, requestId);
     }
 
-    private ApiDtos.ChatRequestDto requestBy(Long sessionId, UUID requestId, String timezone) {
+    private ApiDtos.ChatRequestDto requestBy(Long sessionId, UUID requestId) {
         String filter = requestId == null ? "" : "\n                          and m.request_id = :requestId\n";
         var statement = jdbcClient.sql("""
                         SELECT m.id AS user_message_id, m.request_id, m.created_at, m.updated_at, m.done,
@@ -127,12 +129,12 @@ public class HistoryQuery {
         if (requestId != null) {
             statement = statement.param("requestId", requestId);
         }
-        List<ApiDtos.ChatRequestDto> found = statement.query((rs, rowNum) -> toRequest(rs, sessionId, timezone))
+        List<ApiDtos.ChatRequestDto> found = statement.query((rs, rowNum) -> toRequest(rs, sessionId))
                 .list();
         return found.isEmpty() ? null : found.get(0);
     }
 
-    private ApiDtos.ChatRequestDto toRequest(ResultSet rs, Long sessionId, String timezone) throws SQLException {
+    private ApiDtos.ChatRequestDto toRequest(ResultSet rs, Long sessionId) throws SQLException {
         long userId = rs.getLong("user_message_id");
         UUID requestId = rs.getObject("request_id", UUID.class);
         boolean done = rs.getBoolean("done");
@@ -162,14 +164,14 @@ public class HistoryQuery {
     }
 
     private long maxSequence(Long sessionId) {
-        return jdbcClient.sql(ITEMS_CTE + "select coalesce(max(seq), 0) from numbered")
+        return jdbcClient.sql(ITEMS_CTE + "select coalesce(max(seq), 0) from items")
                 .param("sessionId", sessionId)
                 .query(Long.class)
                 .single();
     }
 
     private List<Row> query(Long sessionId, String where, String order, Long cursor, int limit) {
-        var statement = jdbcClient.sql(ITEMS_CTE + "SELECT * FROM numbered WHERE " + where
+        var statement = jdbcClient.sql(ITEMS_CTE + "SELECT * FROM items WHERE " + where
                         + " ORDER BY " + order + " LIMIT :limit")
                 .param("sessionId", sessionId)
                 .param("limit", limit);
