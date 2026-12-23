@@ -26,6 +26,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -37,7 +38,9 @@ import javax.net.ssl.SSLException;
 public class OpenRouterEmbeddingClient {
 
     private static final String FREE_SUFFIX = ":free";
-    private static final String SUPPORTED_MODEL = "nvidia/nemotron-3.5-embed-1b" + FREE_SUFFIX;
+    private static final String BASE_MODEL = "nvidia/nemotron-3.5-embed-1b";
+    private static final String BF16_SUFFIX = "-bf16";
+    private static final Set<String> SUPPORTED_MODELS = Set.of(BASE_MODEL, BASE_MODEL + FREE_SUFFIX);
     private static final int MODEL_DIMENSION = 2048;
     private static final int INDEX_DIMENSION = 1024;
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
@@ -116,7 +119,7 @@ public class OpenRouterEmbeddingClient {
     }
 
     private void checkAvailable() {
-        if (uri == null || !SUPPORTED_MODEL.equals(model) || apiKey.isBlank() || "demo_key".equals(apiKey)) {
+        if (uri == null || !SUPPORTED_MODELS.contains(model) || apiKey.isBlank() || "demo_key".equals(apiKey)) {
             throw unavailable("CONFIGURATION", false, true, null);
         }
         EmbeddingProviderState.State state = providerState.find(configId);
@@ -221,8 +224,7 @@ public class OpenRouterEmbeddingClient {
                 throw invalid();
             }
             String responseModel = root.path("model").asString("");
-            boolean matchingModel = !responseModel.isBlank()
-                    && (model.equals(responseModel) || model.equals(responseModel + FREE_SUFFIX));
+            boolean matchingModel = matchesModel(responseModel);
             JsonNode data = root.path("data");
             if (!matchingModel || root.hasNonNull("error") || !data.isArray() || data.size() != inputSize) {
                 throw invalid();
@@ -302,6 +304,20 @@ public class OpenRouterEmbeddingClient {
         } catch (DateTimeException exception) {
             return null;
         }
+    }
+
+    private boolean matchesModel(String responseModel) {
+        if (responseModel.isBlank()) {
+            return false;
+        }
+        String normalized = responseModel.toLowerCase(Locale.ROOT);
+        if (normalized.endsWith(FREE_SUFFIX)) {
+            normalized = normalized.substring(0, normalized.length() - FREE_SUFFIX.length());
+        }
+        if (normalized.endsWith(BF16_SUFFIX)) {
+            normalized = normalized.substring(0, normalized.length() - BF16_SUFFIX.length());
+        }
+        return BASE_MODEL.equals(normalized);
     }
 
     private EmbeddingOperationException invalid() {

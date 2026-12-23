@@ -84,6 +84,18 @@ class OpenRouterEmbeddingClientTests {
     }
 
     @Test
+    void acceptsPaidNemotronModelAndBf16ResponseModelName() {
+        var paidClient = client(TEST_MODEL_ID);
+        replies.add(new Reply(200, response("nvidia/Nemotron-3.5-Embed-1B-BF16", item(0, 3, 4)), null));
+        var result = paidClient.embed(List.of("query: тест"));
+        assertEquals(1024, result.getFirst().length);
+        assertEquals(0.6f, result.getFirst()[0], 0.0001f);
+        assertEquals(0.8f, result.getFirst()[1], 0.0001f);
+        var request = jsonMapper.readTree(bodies.remove());
+        assertEquals(TEST_MODEL_ID, request.path("model").asString());
+    }
+
+    @Test
     void retriesTemporaryFailureOnce() {
         replies.add(new Reply(503, "{}", null));
         replies.add(new Reply(200, response(TEST_MODEL_ID, item(0, 1, 0)), null));
