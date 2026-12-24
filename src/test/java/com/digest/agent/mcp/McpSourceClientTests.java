@@ -1,12 +1,18 @@
 package com.digest.agent.mcp;
 
+import com.sun.net.httpserver.HttpServer;
 import io.modelcontextprotocol.spec.McpSchema.TextContent;
 import io.modelcontextprotocol.spec.McpSchema.Tool;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
 
+import java.net.InetSocketAddress;
+import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -102,5 +108,69 @@ class McpSourceClientTests {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> McpSourceClient.normalizeApiKey("a".repeat(513)))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void sendsExactApplicationJsonContentTypeForStrictServers() throws Exception {
+        ObjectMapper json = new ObjectMapper();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/mcp", exchange -> {
+            try (exchange) {
+                if (!"POST".equals(exchange.getRequestMethod())) {
+                    exchange.sendResponseHeaders(405, -1);
+                    return;
+                }
+                if (!"Bearer strict-token".equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
+                    exchange.sendResponseHeaders(401, -1);
+                    return;
+                }
+                String contentType = exchange.getRequestHeaders().getFirst("Content-Type");
+                if (!"application/json".equals(contentType)) {
+                    byte[] err = "{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{\"code\":-32700,\"message\":\"Unsupported Media Type\"}}"
+                            .getBytes(StandardCharsets.UTF_8);
+                    exchange.getResponseHeaders().set("Content-Type", "application/json");
+                    exchange.sendResponseHeaders(400, err.length);
+                    exchange.getResponseBody().write(err);
+                    return;
+                }
+                var req = json.readTree(exchange.getRequestBody());
+                if (req.get("id") == null) {
+                    exchange.getResponseHeaders().set("Content-Type", "application/json");
+                    exchange.sendResponseHeaders(202, -1);
+                    return;
+                }
+                String method = req.path("method").asString();
+                Map<String, Object> result = switch (method) {
+                    case "initialize" -> Map.of(
+                            "protocolVersion", "2024-11-05",
+                            "serverInfo", Map.of("name", "Demo MCP Server", "version", "1.0.0"),
+                            "capabilities", Map.of("tools", Map.of("list", true, "call", true)));
+                    case "tools/list" -> Map.of("tools", List.of(Map.of(
+                            "name", "mockmcpStatus",
+                            "description", "Get the server status",
+                            "inputSchema", Map.of("type", "object", "properties", Map.of()))));
+                    case "tools/call" -> Map.of("content", List.of(Map.of("type", "text", "text", "OK")));
+                    default -> throw new IllegalStateException("Unexpected method: " + method);
+                };
+                byte[] body = json.writeValueAsBytes(Map.of("jsonrpc", "2.0", "id", req.get("id"), "result", result));
+                exchange.getResponseHeaders().set("Content-Type", "application/json");
+                exchange.sendResponseHeaders(200, body.length);
+                exchange.getResponseBody().write(body);
+            }
+        });
+        server.start();
+        try {
+            URI endpoint = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/mcp");
+            var client = new McpSourceClient();
+            assertThat(client.listTools(endpoint, "Bearer strict-token"))
+                    .extracting(Tool::name)
+                    .containsExactly("mockmcpStatus");
+            var result = client.callTool(endpoint, "strict-token", "mockmcpStatus", Map.of());
+            assertThat(result.content()).singleElement()
+                    .isInstanceOfSatisfying(TextContent.class, content ->
+                            assertThat(content.text()).isEqualTo("OK"));
+        } finally {
+            server.stop(0);
+        }
     }
 }

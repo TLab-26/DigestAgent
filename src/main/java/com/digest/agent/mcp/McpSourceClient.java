@@ -6,6 +6,7 @@ import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTranspor
 import io.modelcontextprotocol.spec.McpSchema.CallToolRequest;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import io.modelcontextprotocol.spec.McpSchema.Tool;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.net.URI;
@@ -14,6 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+@Slf4j
 @Component
 public class McpSourceClient {
     private static final String BEARER_PREFIX = "Bearer";
@@ -62,6 +64,9 @@ public class McpSourceClient {
                 cursor = page.nextCursor();
             } while (cursor != null);
             return List.copyOf(tools);
+        } catch (RuntimeException exception) {
+            log.warn("MCP listTools failed for {}: {}", sanitizeEndpoint(endpoint), rootCauseMessage(exception), exception);
+            throw exception;
         }
     }
 
@@ -73,6 +78,9 @@ public class McpSourceClient {
         try (var client = createClient(endpoint, apiKey)) {
             client.initialize();
             return client.callTool(CallToolRequest.builder(name).arguments(arguments).build());
+        } catch (RuntimeException exception) {
+            log.warn("MCP callTool '{}' failed for {}: {}", name, sanitizeEndpoint(endpoint), rootCauseMessage(exception), exception);
+            throw exception;
         }
     }
 
@@ -90,13 +98,38 @@ public class McpSourceClient {
         }
         var transportBuilder = HttpClientStreamableHttpTransport
                 .builder(scheme + "://" + endpoint.getRawAuthority())
-                .endpoint(path);
-        if (token != null) {
-            transportBuilder.httpRequestCustomizer((requestBuilder, method, uri, body, context) ->
-                    requestBuilder.setHeader("Authorization", "Bearer " + token));
-        }
+                .endpoint(path)
+                .httpRequestCustomizer((requestBuilder, method, uri, body, context) -> {
+                    if ("POST".equalsIgnoreCase(method)) {
+                        requestBuilder.setHeader("Content-Type", "application/json");
+                    }
+                    if (token != null) {
+                        requestBuilder.setHeader("Authorization", "Bearer " + token);
+                    }
+                });
         return McpClient.sync(transportBuilder.build())
                 .requestTimeout(Duration.ofSeconds(10))
                 .build();
+    }
+
+    private static String sanitizeEndpoint(URI endpoint) {
+        if (endpoint == null) {
+            return "null";
+        }
+        String scheme = endpoint.getScheme();
+        String authority = endpoint.getRawAuthority();
+        String path = endpoint.getRawPath() == null ? "" : endpoint.getRawPath();
+        if (scheme == null || authority == null) {
+            return path;
+        }
+        return scheme + "://" + authority + path;
+    }
+
+    private static String rootCauseMessage(Throwable throwable) {
+        Throwable current = throwable;
+        while (current.getCause() != null && current.getCause() != current) {
+            current = current.getCause();
+        }
+        return current.getClass().getSimpleName() + ": " + current.getMessage();
     }
 }
