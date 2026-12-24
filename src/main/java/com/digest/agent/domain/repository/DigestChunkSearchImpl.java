@@ -3,6 +3,7 @@ package com.digest.agent.domain.repository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Types;
@@ -27,8 +28,20 @@ public class DigestChunkSearchImpl implements DigestChunkSearch {
     }
 
     @Override
-    @Transactional(readOnly = true, timeoutString = "${digest.embedding.search-timeout-seconds:3}")
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true,
+            timeoutString = "${digest.embedding.search-timeout-seconds:3}")
+    public Result search(Long userId, Instant from, Instant until, String vector) {
+        return executeSearch(userId, from, until, vector, null);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true,
+            timeoutString = "${digest.embedding.search-timeout-seconds:3}")
     public Result search(Long userId, Instant from, Instant until, String vector, Long scheduleId) {
+        return executeSearch(userId, from, until, vector, scheduleId);
+    }
+
+    private Result executeSearch(Long userId, Instant from, Instant until, String vector, Long scheduleId) {
         var rows = jdbcClient.sql("""
                 WITH scoped AS MATERIALIZED (
                     SELECT id, indexed_content_hash

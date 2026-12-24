@@ -21,6 +21,7 @@ import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -62,7 +63,7 @@ public class DigestScheduleTask implements ScheduleTask {
     }
 
     private String generate(Schedule schedule) {
-        Instant to = Instant.now(clock);
+        Instant to = Instant.now(clock).truncatedTo(ChronoUnit.SECONDS);
         int periodHours = schedule.getPeriodHours() > 0 ? schedule.getPeriodHours() : Schedule.DEFAULT_PERIOD_HOURS;
         Instant from = to.minus(Duration.ofHours(periodHours));
         Long userId = schedule.getUser() == null ? null : schedule.getUser().getId();
@@ -80,20 +81,19 @@ public class DigestScheduleTask implements ScheduleTask {
                 .toList();
 
         var activeServers = new ArrayList<McpServer>();
-        var unavailable = new ArrayList<String>();
+        var excludedUnavailable = new ArrayList<String>();
         for (McpServer server : sortedServers) {
             if (server.getStatus() != McpStatus.ACTIVE
                     || server.getUser() == null
                     || userId == null
                     || !userId.equals(server.getUser().getId())) {
-                unavailable.add(server.getName());
+                excludedUnavailable.add(server.getName());
                 continue;
             }
             activeServers.add(server);
         }
 
         DigestMcpTools.FetchResult fetched = DigestMcpTools.fetchUpdates(activeServers, client, from, to);
-        unavailable.addAll(fetched.unavailable());
 
         if (fetched.updates().isEmpty()) {
             throw new IllegalStateException("Не удалось собрать данные из MCP-источников подписки.");
@@ -105,13 +105,19 @@ public class DigestScheduleTask implements ScheduleTask {
                 .build()
                 .getToolCallbacks());
         List<String> activeSourceNames = activeServers.stream()
-                .map(McpServer::getName)
+                .map(DigestMcpTools::formatSourceLabel)
                 .toList();
 
         String content = harness.generateDigest(new DigestGenerationRequest(
                 userId, zone, schedule.getId(), schedule.getTitle(), schedule.getPromptTemplate(),
                 from, to, periodHours, json.writeValueAsString(fetched.updates()), activeSourceNames, extraTools
         ));
+        var unavailable = new ArrayList<String>(excludedUnavailable);
+        for (McpServer failedServer : fetched.unavailableServers()) {
+            if (!mcpTools.coversPeriod(failedServer, from, to)) {
+                unavailable.add(failedServer.getName());
+            }
+        }
         return unavailable.isEmpty() ? content
                 : content + "\n\nНе удалось опросить источники: " + String.join(", ", unavailable);
     }

@@ -673,6 +673,72 @@ class DigestHistoryIntegrationTests {
         }
     }
 
+    @Test
+    void scheduledDigestEnforcesSearchTimeoutAndSavesDigestWhenHistorySearchFails() throws Exception {
+        User owner = user();
+        try (var server = new MockMcpServer(0)) {
+            McpServer source = mcpServerRepository.save(McpServer.builder().user(owner).name("Jira")
+                    .url(server.endpoint().toString()).build());
+            Schedule target = scheduleRepository.save(Schedule.builder().user(owner).title("Устойчивый запуск")
+                    .cronExpression("0 0 9 * * *").periodHours(24)
+                    .promptTemplate("Собери изменения по DEMO-1")
+                    .mcpServers(Set.of(source))
+                    .nextRunAt(Instant.now().minusSeconds(60)).build());
+            Digest previous = digestRepository.save(Digest.builder().user(owner).schedule(target)
+                    .title("Прошлый выпуск").content("Старая сводка")
+                    .indexedContentHash(OpenRouterEmbeddingClient.hash("Старая сводка")).build());
+            var previousChunk = DigestChunk.builder().digest(previous).user(owner).chunkIndex(0)
+                    .chunkText("Ранее DEMO-1 была Open").build();
+            previousChunk.setEmbeddingFromFloats(vector(1, 0));
+            chunkRepository.save(previousChunk);
+
+            when(client.embed(argThat(input -> input != null && input.getFirst().startsWith("query: "))))
+                    .thenReturn(List.of(vector(1, 0)));
+            when(chatModel.call(any(Prompt.class))).thenAnswer(call -> {
+                Prompt prompt = call.getArgument(0);
+                var toolResponse = prompt.getInstructions().stream()
+                        .filter(ToolResponseMessage.class::isInstance)
+                        .map(ToolResponseMessage.class::cast)
+                        .reduce((first, last) -> last);
+                if (toolResponse.isPresent()) {
+                    var reply = toolResponse.get().getResponses().getFirst();
+                    assertEquals("search_digest_history", reply.name());
+                    JsonNode body = mapper.readTree(reply.responseData());
+                    assertEquals("error", body.path("status").asString());
+                    assertEquals("STORAGE_ERROR", body.path("code").asString());
+                    return answer("Сводка по MCP без истории.");
+                }
+                return toolCall("search_digest_history", "{\"query\":\"DEMO-1\"}");
+            });
+
+            long elapsedMillis;
+            try (var connection = DriverManager.getConnection(
+                    POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+                 var statement = connection.createStatement()) {
+                connection.setAutoCommit(false);
+                try {
+                    statement.execute("SET LOCAL idle_in_transaction_session_timeout = '10s'");
+                    statement.execute("LOCK TABLE digest_chunks IN ACCESS EXCLUSIVE MODE");
+                    long started = System.nanoTime();
+                    schedulerRunner.run(target.getId());
+                    elapsedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
+                } finally {
+                    connection.rollback();
+                }
+            }
+
+            assertTrue(elapsedMillis < 7_000,
+                    "Ожидался таймаут поиска ~3с вместо ожидания блокировки, прошло " + elapsedMillis + " мс");
+            var savedDigests = digestRepository.findAll().stream()
+                    .filter(d -> d.getSchedule() != null && target.getId().equals(d.getSchedule().getId())
+                            && !previous.getId().equals(d.getId()))
+                    .toList();
+            assertEquals(1, savedDigests.size());
+            assertEquals("Сводка по MCP без истории.", savedDigests.getFirst().getContent());
+            assertNotNull(scheduleRepository.findById(target.getId()).orElseThrow().getLastRunAt());
+        }
+    }
+
     private ChatResponse historyAnswer(String body) {
         JsonNode result = mapper.readTree(body);
         assertEquals("ok", result.path("status").asString());

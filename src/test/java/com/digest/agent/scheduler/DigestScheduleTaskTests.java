@@ -85,7 +85,7 @@ class DigestScheduleTaskTests {
         assertEquals(fixedNow.minus(Duration.ofDays(7)), request.periodFrom());
         assertEquals(fixedNow, request.periodTo());
         assertEquals(168, request.periodHours());
-        assertEquals(List.of("Jira", "News"), request.activeSourceNames());
+        assertEquals(List.of("Jira (id=1)", "News (id=2)"), request.activeSourceNames());
         assertTrue(request.sourceData().contains("jira-week"));
         assertTrue(request.sourceData().contains("news-week"));
         assertEquals(1, request.extraTools().size());
@@ -152,7 +152,7 @@ class DigestScheduleTaskTests {
 
         ArgumentCaptor<DigestGenerationRequest> captor = ArgumentCaptor.forClass(DigestGenerationRequest.class);
         verify(harness).generateDigest(captor.capture());
-        assertEquals(List.of("Jira", "News"), captor.getValue().activeSourceNames());
+        assertEquals(List.of("Jira (id=1)", "News (id=4)"), captor.getValue().activeSourceNames());
         verify(client, never()).callTool(eq(URI.create(errored.getUrl())), anyString(), any());
         verify(client, never()).callTool(eq(URI.create(foreign.getUrl())), anyString(), any());
 
@@ -206,5 +206,100 @@ class DigestScheduleTaskTests {
         assertEquals(72, request.periodHours());
         assertEquals(14L, request.scheduleId());
         verify(digestService).save(owner, schedule, "Без источников", "Итог");
+    }
+
+    @Test
+    void omitsRecoveredSourceFromUnavailableWhenModelFetchesFullPeriod() {
+        User owner = user(1L, "Europe/Moscow");
+        McpServer jira = server(1L, owner, "Jira", "http://127.0.0.1:8091/mcp/jira", McpStatus.ACTIVE);
+        McpServer gitlab = server(2L, owner, "GitLab", "http://127.0.0.1:8091/mcp/gitlab", McpStatus.ACTIVE);
+        Schedule schedule = Schedule.builder()
+                .id(15L)
+                .user(owner)
+                .title("Ежедневная")
+                .cronExpression("0 0 9 * * *")
+                .promptTemplate("Сводка")
+                .periodHours(24)
+                .mcpServers(Set.of(jira, gitlab))
+                .build();
+
+        when(client.callTool(eq(URI.create(jira.getUrl())), eq("list_updates"), any()))
+                .thenReturn(new CallToolResult(List.of(new TextContent("jira-ok")), false, null, null));
+        when(client.callTool(eq(URI.create(gitlab.getUrl())), eq("list_updates"), any()))
+                .thenThrow(new RuntimeException("temporary failure"))
+                .thenReturn(new CallToolResult(List.of(new TextContent("gitlab-recovered")), false, null, null));
+
+        when(harness.generateDigest(any(DigestGenerationRequest.class))).thenAnswer(call -> {
+            DigestGenerationRequest req = call.getArgument(0);
+            String toolResult = req.extraTools().getFirst().call(
+                    "{\"from\":\"" + req.periodFrom() + "\",\"to\":\"" + req.periodTo() + "\",\"sourceId\":2}");
+            assertTrue(toolResult.contains("gitlab-recovered"));
+            return "Готовая сводка";
+        });
+
+        task.execute(schedule);
+
+        verify(digestService).save(owner, schedule, "Ежедневная", "Готовая сводка");
+    }
+
+    @Test
+    void keepsSourceInUnavailableWhenModelOnlyFetchesPartialPeriod() {
+        User owner = user(1L, "Europe/Moscow");
+        McpServer jira = server(1L, owner, "Jira", "http://127.0.0.1:8091/mcp/jira", McpStatus.ACTIVE);
+        McpServer gitlab = server(2L, owner, "GitLab", "http://127.0.0.1:8091/mcp/gitlab", McpStatus.ACTIVE);
+        Schedule schedule = Schedule.builder()
+                .id(16L)
+                .user(owner)
+                .title("Ежедневная")
+                .cronExpression("0 0 9 * * *")
+                .promptTemplate("Сводка")
+                .periodHours(24)
+                .mcpServers(Set.of(jira, gitlab))
+                .build();
+
+        when(client.callTool(eq(URI.create(jira.getUrl())), eq("list_updates"), any()))
+                .thenReturn(new CallToolResult(List.of(new TextContent("jira-ok")), false, null, null));
+        when(client.callTool(eq(URI.create(gitlab.getUrl())), eq("list_updates"), any()))
+                .thenThrow(new RuntimeException("temporary failure"))
+                .thenReturn(new CallToolResult(List.of(new TextContent("gitlab-partial")), false, null, null));
+
+        when(harness.generateDigest(any(DigestGenerationRequest.class))).thenAnswer(call -> {
+            DigestGenerationRequest req = call.getArgument(0);
+            Instant mid = req.periodFrom().plus(Duration.ofHours(12));
+            req.extraTools().getFirst().call(
+                    "{\"from\":\"" + req.periodFrom() + "\",\"to\":\"" + mid + "\",\"sourceId\":2}");
+            return "Готовая сводка";
+        });
+
+        task.execute(schedule);
+
+        verify(digestService).save(owner, schedule, "Ежедневная",
+                "Готовая сводка\n\nНе удалось опросить источники: GitLab");
+    }
+
+    @Test
+    void keepsExcludedInactiveSourceInUnavailableEvenIfActiveSourceWithSameNameSucceeds() {
+        User owner = user(1L, "Europe/Moscow");
+        McpServer inactiveGitlab = server(2L, owner, "GitLab", "http://127.0.0.1:8091/mcp/gitlab-old", McpStatus.ERROR);
+        McpServer activeGitlab = server(3L, owner, "GitLab", "http://127.0.0.1:8091/mcp/gitlab-new", McpStatus.ACTIVE);
+        Schedule schedule = Schedule.builder()
+                .id(17L)
+                .user(owner)
+                .title("С дубликатом")
+                .cronExpression("0 0 9 * * *")
+                .promptTemplate("Сводка")
+                .periodHours(24)
+                .mcpServers(Set.of(inactiveGitlab, activeGitlab))
+                .build();
+
+        when(client.callTool(eq(URI.create(activeGitlab.getUrl())), eq("list_updates"), any()))
+                .thenReturn(new CallToolResult(List.of(new TextContent("gitlab-ok")), false, null, null));
+        when(harness.generateDigest(any(DigestGenerationRequest.class))).thenReturn("Готовая сводка");
+
+        task.execute(schedule);
+
+        verify(client, never()).callTool(eq(URI.create(inactiveGitlab.getUrl())), anyString(), any());
+        verify(digestService).save(owner, schedule, "С дубликатом",
+                "Готовая сводка\n\nНе удалось опросить источники: GitLab");
     }
 }
