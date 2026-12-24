@@ -110,7 +110,7 @@ class ScheduleServiceTests {
     @Test
     void listActiveSchedulesReturnsActiveSchedulesForUser() {
         Schedule active = Schedule.builder().id(5L).title("Active").isActive(true).build();
-        when(scheduleRepository.findByUserIdAndActiveTrueAndDeletedAtIsNullOrderByNextRunAtAscIdAsc(1L))
+        when(scheduleRepository.findByUserIdAndIsActiveTrueAndDeletedAtIsNullOrderByNextRunAtAscIdAsc(1L))
                 .thenReturn(List.of(active));
 
         List<Schedule> result = service.listActiveSchedules(1L);
