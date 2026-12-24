@@ -27,11 +27,18 @@ public class DigestHistoryService {
     private final DigestChunkRepository chunkRepository;
 
     public Result search(Long userId, ZoneId zone, String query, LocalDate from, LocalDate until) {
+        return search(userId, zone, query, from, until, null);
+    }
+
+    public Result search(Long userId, ZoneId zone, String query, LocalDate from, LocalDate until, Long scheduleId) {
         try {
             String input = EmbeddingText.QUERY_PREFIX + query;
             String vector = DigestChunk.toVectorLiteral(embeddingClient.embed(List.of(input)).getFirst());
-            var result = chunkRepository.search(userId, startOfDay(from, zone), startOfDay(until, zone),
-                    vector);
+            Instant fromInstant = startOfDay(from, zone);
+            Instant untilInstant = startOfDay(until, zone);
+            var result = scheduleId == null
+                    ? chunkRepository.search(userId, fromInstant, untilInstant, vector)
+                    : chunkRepository.search(userId, fromInstant, untilInstant, vector, scheduleId);
             List<Match> matches = result.matches().stream()
                     .map(match -> new Match(match.digestId(),
                             match.title(), match.createdAt(), match.chunkIndex(), match.text(), match.score(),

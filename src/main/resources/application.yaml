@@ -59,7 +59,7 @@ digest:
     model: ${EMBEDDING_MODEL:nvidia/nemotron-3.5-embed-1b}
     poll-delay-ms: ${EMBEDDING_POLL_DELAY_MS:60000}
     batch-size: ${EMBEDDING_BATCH_SIZE:20}
-    min-score: ${EMBEDDING_MIN_SCORE:0.60}
+    min-score: ${EMBEDDING_MIN_SCORE:0.45}
     index-pool:
       # Без явной настройки core-size равен меньшему из 4 и max-size.
       core-size: ${EMBEDDING_INDEX_CORE_SIZE:}

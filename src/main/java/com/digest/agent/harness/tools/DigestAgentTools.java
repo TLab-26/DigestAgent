@@ -32,6 +32,7 @@ public class DigestAgentTools {
     public static final String CTX_USER_ID = "userId";
     public static final String CTX_TIMEZONE = "timezone";
     public static final String CTX_SESSION_ID = "sessionId";
+    public static final String CTX_SCHEDULE_ID = "scheduleId";
 
     private final McpServerRepository mcpServerRepository;
     private final UserRepository userRepository;
@@ -62,6 +63,7 @@ public class DigestAgentTools {
             ToolContext toolContext) {
         Long userId;
         ZoneId timezone;
+        Long scheduleId = null;
         try {
             userId = requireUserId(toolContext);
             Object rawZone = toolContext.getContext().get(CTX_TIMEZONE);
@@ -69,6 +71,15 @@ public class DigestAgentTools {
                 return noContext();
             }
             timezone = ZoneId.of(zone);
+            if (toolContext.getContext().containsKey(CTX_SCHEDULE_ID)) {
+                Object rawScheduleId = toolContext.getContext().get(CTX_SCHEDULE_ID);
+                if (rawScheduleId != null) {
+                    if (!(rawScheduleId instanceof Number number) || number.longValue() <= 0) {
+                        return noContext();
+                    }
+                    scheduleId = number.longValue();
+                }
+            }
         } catch (IllegalStateException | DateTimeException exception) {
             return noContext();
         }
@@ -91,7 +102,9 @@ public class DigestAgentTools {
             return invalidInput("until", "Дата until должна быть позже from.");
         }
         try {
-            return digestHistoryService.search(userId, timezone, query, fromDate, untilDate);
+            return scheduleId == null
+                    ? digestHistoryService.search(userId, timezone, query, fromDate, untilDate)
+                    : digestHistoryService.search(userId, timezone, query, fromDate, untilDate, scheduleId);
         } catch (EmbeddingOperationException exception) {
             String message = switch (exception.getCode()) {
                 case STORAGE_ERROR -> "Не удалось прочитать историю сводок.";

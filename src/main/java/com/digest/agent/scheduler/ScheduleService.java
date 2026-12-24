@@ -41,10 +41,23 @@ public class ScheduleService {
             String promptTemplate,
             Collection<Long> mcpServerIds
     ) {
+        return createSchedule(userId, title, cronExpression, promptTemplate, mcpServerIds, null);
+    }
+
+    @Transactional
+    public Schedule createSchedule(
+            Long userId,
+            String title,
+            String cronExpression,
+            String promptTemplate,
+            Collection<Long> mcpServerIds,
+            Integer periodHours
+    ) {
         requireUserId(userId);
         String normalizedTitle = requireNonBlank(title, "Название расписания не может быть пустым");
         String normalizedCron = requireNonBlank(cronExpression, "Cron-выражение не может быть пустым");
         String normalizedPrompt = requireNonBlank(promptTemplate, "Шаблон промпта не может быть пустым");
+        int resolvedPeriodHours = periodHours == null ? Schedule.DEFAULT_PERIOD_HOURS : validatePeriodHours(periodHours);
 
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new InvalidScheduleRequestException("Пользователь не найден: " + userId));
@@ -57,6 +70,7 @@ public class ScheduleService {
                 .cronExpression(normalizedCron)
                 .isActive(true)
                 .promptTemplate(normalizedPrompt)
+                .periodHours(resolvedPeriodHours)
                 .mcpServers(mcpServers)
                 .build();
 
@@ -129,6 +143,20 @@ public class ScheduleService {
             Boolean isActive,
             Collection<Long> mcpServerIds
     ) {
+        return updateSchedule(userId, scheduleId, title, cronExpression, promptTemplate, isActive, mcpServerIds, null);
+    }
+
+    @Transactional
+    public Schedule updateSchedule(
+            Long userId,
+            Long scheduleId,
+            String title,
+            String cronExpression,
+            String promptTemplate,
+            Boolean isActive,
+            Collection<Long> mcpServerIds,
+            Integer periodHours
+    ) {
         requireUserId(userId);
         requireScheduleId(scheduleId);
 
@@ -181,7 +209,19 @@ public class ScheduleService {
             schedule.setMcpServers(resolved);
         }
 
+        if (periodHours != null) {
+            schedule.setPeriodHours(validatePeriodHours(periodHours));
+        }
+
         return scheduleRepository.save(schedule);
+    }
+
+    private int validatePeriodHours(int periodHours) {
+        if (periodHours < 1 || periodHours > Schedule.MAX_PERIOD_HOURS) {
+            throw new InvalidScheduleRequestException(
+                    "Период сводки должен быть от 1 до " + Schedule.MAX_PERIOD_HOURS + " часов");
+        }
+        return periodHours;
     }
 
     private Set<McpServer> resolveMcpServers(Long userId, Collection<Long> mcpServerIds) {

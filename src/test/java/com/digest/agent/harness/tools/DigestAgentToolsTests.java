@@ -190,6 +190,42 @@ class DigestAgentToolsTests {
     }
 
     @Test
+    void passesScheduleIdFromToolContextToHistoryService() {
+        when(historyService.isValidQuery("релиз")).thenReturn(true);
+        var from = LocalDate.of(2026, 11, 24);
+        var until = LocalDate.of(2026, 12, 1);
+        var result = new HistoryResponse.Result(HistoryResponse.Status.OK, from, until, List.of(), null);
+        var scheduledContext = new ToolContext(Map.of(
+                DigestAgentTools.CTX_USER_ID, 21L,
+                DigestAgentTools.CTX_TIMEZONE, "Europe/Samara",
+                DigestAgentTools.CTX_SCHEDULE_ID, 42L
+        ));
+        when(historyService.search(21L, ZoneId.of("Europe/Samara"), "релиз", from, until, 42L)).thenReturn(result);
+
+        assertSame(result, tools.searchDigestHistory("релиз", "2026-11-24", "2026-12-01", scheduledContext));
+        verify(historyService).search(21L, ZoneId.of("Europe/Samara"), "релиз", from, until, 42L);
+        verify(historyService, never()).search(anyLong(), any(), anyString(), any(), any());
+    }
+
+    @Test
+    void rejectsInvalidScheduleIdInToolContext() {
+        var nonNumeric = new ToolContext(Map.of(
+                DigestAgentTools.CTX_USER_ID, 21L,
+                DigestAgentTools.CTX_TIMEZONE, "Europe/Samara",
+                DigestAgentTools.CTX_SCHEDULE_ID, "abc"
+        ));
+        var nonPositive = new ToolContext(Map.of(
+                DigestAgentTools.CTX_USER_ID, 21L,
+                DigestAgentTools.CTX_TIMEZONE, "Europe/Samara",
+                DigestAgentTools.CTX_SCHEDULE_ID, 0L
+        ));
+
+        assertEquals("NO_CONTEXT", error(tools.searchDigestHistory("релиз", null, null, nonNumeric)).code());
+        assertEquals("NO_CONTEXT", error(tools.searchDigestHistory("релиз", null, null, nonPositive)).code());
+        verifyNoInteractions(historyService);
+    }
+
+    @Test
     void reportsMissingOrInvalidContext() {
         assertEquals("NO_CONTEXT", error(tools.searchDigestHistory("релиз", null, null, null)).code());
         assertEquals("NO_CONTEXT", error(tools.searchDigestHistory("релиз", null, null,
