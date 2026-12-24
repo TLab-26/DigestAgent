@@ -63,8 +63,8 @@ public class OpenRouterEmbeddingClient {
     public OpenRouterEmbeddingClient(
             JsonMapper jsonMapper,
             EmbeddingProviderState providerState,
-            @Value("${spring.ai.openai.base-url}") String baseUrl,
-            @Value("${spring.ai.openai.api-key}") String apiKey,
+            @Value("${digest.embedding.base-url}") String baseUrl,
+            @Value("${digest.embedding.api-key}") String apiKey,
             @Value("${digest.embedding.model}") String model) {
         this.jsonMapper = jsonMapper;
         this.providerState = providerState;
