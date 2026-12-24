@@ -100,6 +100,7 @@ class ChatHistoryRestartApiTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(1))
                 .andExpect(jsonPath("$.items[0].kind").value("digest"))
+                .andExpect(jsonPath("$.items[0].sequence").value("1"))
                 .andExpect(jsonPath("$.items[0].content").value(CONTENT))
                 .andExpect(jsonPath("$.items[0].digest.id").value(digestId.toString()))
                 .andExpect(jsonPath("$.items[0].digest.scheduleId").value(scheduleId.toString()));

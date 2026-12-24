@@ -152,14 +152,15 @@ public class ChatApiService {
                         RequestStatus.succeeded.name(), null, null);
                 sessionRepository.touch(sessionId, Instant.now());
             });
-            chatService.triggerSummarizationIfNeeded(sessionId);
         } catch (Throwable error) {
             log.error("Не удалось обработать запрос {} сессии {}", requestId, sessionId, error);
             fail(sessionId, requestId, userMessageId);
             if (error instanceof Error fatal) {
                 throw fatal;
             }
+            return;
         }
+        chatService.triggerSummarizationIfNeeded(sessionId);
     }
 
     private void fail(Long sessionId, UUID requestId, Long userMessageId) {
@@ -179,7 +180,7 @@ public class ChatApiService {
         User user = userService.getDefaultUser();
         sessionRepository.findByIdAndUserId(sessionId, user.getId())
                 .orElseThrow(() -> ApiException.notFound("SESSION_NOT_FOUND", "Диалог не найден."));
-        ApiDtos.ChatRequestDto request = historyQuery.request(sessionId, requestId, user.getTimezone());
+        ApiDtos.ChatRequestDto request = historyQuery.request(sessionId, requestId);
         if (request == null) {
             throw ApiException.notFound("REQUEST_NOT_FOUND", "Запрос не найден.");
         }
@@ -199,7 +200,7 @@ public class ChatApiService {
     private ApiDtos.SessionDto toSession(ChatSession session, User user) {
         return new ApiDtos.SessionDto(session.getId().toString(), session.getTitle(),
                 session.getCreatedAt(), session.getUpdatedAt(), user.getTimezone(),
-                historyQuery.latestRequest(session.getId(), user.getTimezone()));
+                historyQuery.latestRequest(session.getId()));
     }
 
     static int limit(Integer limit) {

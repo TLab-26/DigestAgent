@@ -10,9 +10,10 @@ public class DigestIndexConfiguration {
 
     @Bean
     public ThreadPoolTaskExecutor digestIndexExecutor(
-            @Value("${digest.embedding.index-pool.core-size}") int coreSize,
+            @Value("${digest.embedding.index-pool.core-size}") Integer configuredCoreSize,
             @Value("${digest.embedding.index-pool.max-size}") int maxSize,
             @Value("${digest.embedding.index-pool.queue-capacity}") int queueCapacity) {
+        int coreSize = configuredCoreSize == null ? Math.min(4, maxSize) : configuredCoreSize;
         if (coreSize < 1 || maxSize < coreSize || queueCapacity < 0) {
             throw new IllegalArgumentException("Некорректные размеры пула индексации: core=" + coreSize
                     + ", max=" + maxSize + ", queue=" + queueCapacity);
