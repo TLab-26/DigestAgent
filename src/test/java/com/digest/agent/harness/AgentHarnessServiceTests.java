@@ -11,6 +11,7 @@ import com.digest.agent.domain.repository.ChatSessionRepository;
 import com.digest.agent.domain.repository.McpServerRepository;
 import com.digest.agent.domain.repository.UserRepository;
 import com.digest.agent.embedding.DigestHistoryService;
+import com.digest.agent.embedding.HistoryResponse;
 import com.digest.agent.harness.tools.DigestAgentTools;
 import com.digest.agent.harness.tools.SchedulerTools;
 import com.digest.agent.mcp.McpRegistrationService;
@@ -32,10 +33,16 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.model.tool.DefaultToolExecutionResult;
 import org.springframework.ai.model.tool.ToolCallingChatOptions;
 import org.springframework.ai.model.tool.ToolCallingManager;
+import org.springframework.ai.tool.ToolCallback;
+import org.springframework.ai.tool.annotation.Tool;
+import org.springframework.ai.tool.method.MethodToolCallbackProvider;
 import org.springframework.transaction.support.TransactionOperations;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -529,6 +536,191 @@ class AgentHarnessServiceTests {
 
         when(chatModel.call(any(Prompt.class))).thenReturn(textResponse("   "));
         assertThrows(IllegalStateException.class, () -> service.generateDigest("Собери сводку", "Данные"));
+    }
+
+    @Test
+    void generateDigestWithRequestExposesOnlySearchHistoryAndExtraToolsAndMentionsPeriod() {
+        DigestHistoryService historyService = mock(DigestHistoryService.class);
+        AgentHarnessService service = createServiceWithHistory(ToolCallingManager.builder().build(), 3, historyService);
+        ToolCallback[] mcpCallbacks = MethodToolCallbackProvider.builder()
+                .toolObjects(new StubListUpdatesTool())
+                .build()
+                .getToolCallbacks();
+        DigestGenerationRequest request = new DigestGenerationRequest(
+                7L,
+                ZoneId.of("Europe/Samara"),
+                42L,
+                "Недельная сводка",
+                "Собери изменения по задачам",
+                Instant.parse("2026-12-01T00:00:00Z"),
+                Instant.parse("2026-12-08T00:00:00Z"),
+                168,
+                "[{\"source\":\"Jira\",\"content\":\"DEMO-1\"}]",
+                List.of("Jira"),
+                List.of(mcpCallbacks)
+        );
+        when(chatModel.call(any(Prompt.class))).thenReturn(textResponse("Итог"));
+
+        String digest = service.generateDigest(request);
+
+        assertEquals("Итог", digest);
+        ArgumentCaptor<Prompt> captor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).call(captor.capture());
+        Prompt prompt = captor.getValue();
+        ToolCallingChatOptions options = assertInstanceOf(ToolCallingChatOptions.class, prompt.getOptions());
+        Set<String> toolNames = options.getToolCallbacks().stream()
+                .map(cb -> cb.getToolDefinition().name())
+                .collect(Collectors.toSet());
+        assertEquals(Set.of("search_digest_history", "list_updates"), toolNames);
+        String historyToolDescription = options.getToolCallbacks().stream()
+                .filter(cb -> "search_digest_history".equals(cb.getToolDefinition().name()))
+                .findFirst()
+                .orElseThrow()
+                .getToolDefinition()
+                .description();
+        assertTrue(historyToolDescription.contains("развёрнутый содержательный запрос"));
+        assertTrue(historyToolDescription.contains("а не только код задачи"));
+        assertEquals(7L, options.getToolContext().get(DigestAgentTools.CTX_USER_ID));
+        assertEquals("Europe/Samara", options.getToolContext().get(DigestAgentTools.CTX_TIMEZONE));
+        assertEquals(42L, options.getToolContext().get(DigestAgentTools.CTX_SCHEDULE_ID));
+        String systemText = prompt.getInstructions().getFirst().getText();
+        DateTimeFormatter timeFmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm z");
+        ZoneId samara = ZoneId.of("Europe/Samara");
+        assertTrue(systemText.contains(timeFmt.format(request.periodFrom().atZone(samara))));
+        assertTrue(systemText.contains(timeFmt.format(request.periodTo().atZone(samara))));
+        assertTrue(systemText.contains("2026-12-01 04:00"));
+        assertTrue(systemText.contains("2026-12-08 04:00"));
+        assertFalse(systemText.contains("2026-12-01T00:00:00Z"));
+        assertFalse(systemText.contains("2026-12-08T00:00:00Z"));
+        assertTrue(systemText.contains("168"));
+        assertTrue(systemText.contains("list_updates"));
+        assertTrue(systemText.contains("search_digest_history"));
+        assertTrue(systemText.contains("Jira"));
+    }
+
+    @Test
+    void generateDigestWithRequestRunsBothListUpdatesAndSearchDigestHistoryTools() {
+        DigestHistoryService historyService = mock(DigestHistoryService.class);
+        when(historyService.isValidQuery("DEMO-1")).thenReturn(true);
+        when(historyService.search(7L, ZoneId.of("Europe/Samara"), "DEMO-1", null, null, 42L))
+                .thenReturn(new HistoryResponse.Result(
+                        HistoryResponse.Status.OK,
+                        LocalDate.of(2026, 12, 1),
+                        LocalDate.of(2026, 12, 8),
+                        List.of(new HistoryResponse.Match(
+                                100L, "Прошлый выпуск", Instant.parse("2026-12-07T05:00:00Z"),
+                                0, "Ранее DEMO-1 была Open", 0.9, 42L, "Недельная сводка")),
+                        null
+                ));
+
+        AgentHarnessService service = createServiceWithHistory(ToolCallingManager.builder().build(), 4, historyService);
+        ToolCallback[] mcpCallbacks = MethodToolCallbackProvider.builder()
+                .toolObjects(new StubListUpdatesTool())
+                .build()
+                .getToolCallbacks();
+        DigestGenerationRequest request = new DigestGenerationRequest(
+                7L,
+                ZoneId.of("Europe/Samara"),
+                42L,
+                "Недельная сводка",
+                "Выдели изменения по DEMO-1",
+                Instant.parse("2026-12-01T00:00:00Z"),
+                Instant.parse("2026-12-08T00:00:00Z"),
+                168,
+                "[]",
+                List.of("Jira"),
+                List.of(mcpCallbacks)
+        );
+
+        ChatResponse toolCallStep = toolCallResponse("", List.of(
+                new AssistantMessage.ToolCall("call-mcp", "function", "list_updates",
+                        "{\"from\":\"2026-12-01T00:00:00Z\",\"to\":\"2026-12-08T00:00:00Z\"}"),
+                new AssistantMessage.ToolCall("call-rag", "function", "search_digest_history",
+                        "{\"query\":\"DEMO-1\"}")
+        ));
+        when(chatModel.call(any(Prompt.class))).thenReturn(toolCallStep, textResponse("DEMO-1: Open -> Done"));
+
+        String digest = service.generateDigest(request);
+
+        assertEquals("DEMO-1: Open -> Done", digest);
+        verify(historyService).search(7L, ZoneId.of("Europe/Samara"), "DEMO-1", null, null, 42L);
+        ArgumentCaptor<Prompt> captor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel, times(2)).call(captor.capture());
+        List<Message> secondMessages = captor.getAllValues().get(1).getInstructions();
+        ToolResponseMessage toolResponses = assertInstanceOf(ToolResponseMessage.class, secondMessages.getLast());
+        assertEquals(2, toolResponses.getResponses().size());
+        assertTrue(toolResponses.getResponses().stream().anyMatch(r -> r.responseData().contains("DEMO-1 is Done")));
+        assertTrue(toolResponses.getResponses().stream().anyMatch(r -> r.responseData().contains("Ранее DEMO-1 была Open")));
+    }
+
+    @Test
+    void generateDigestWithRequestThrowsWhenMaxStepsExhaustedOrBlank() {
+        DigestHistoryService historyService = mock(DigestHistoryService.class);
+        when(historyService.isValidQuery(anyString())).thenReturn(true);
+        when(historyService.search(anyLong(), any(), anyString(), any(), any(), anyLong()))
+                .thenReturn(new HistoryResponse.Result(HistoryResponse.Status.OK, null, null, List.of(), null));
+
+        AgentHarnessService service = createServiceWithHistory(ToolCallingManager.builder().build(), 1, historyService);
+        DigestGenerationRequest request = new DigestGenerationRequest(
+                7L, ZoneId.of("Europe/Moscow"), 42L, "Test", "Prompt",
+                Instant.parse("2026-12-01T00:00:00Z"), Instant.parse("2026-12-02T00:00:00Z"),
+                24, "[]", List.of(), List.of()
+        );
+
+        when(chatModel.call(any(Prompt.class))).thenReturn(toolCallResponse("", List.of(
+                new AssistantMessage.ToolCall("call-1", "function", "search_digest_history", "{\"query\":\"q\"}")
+        )));
+        assertThrows(IllegalStateException.class, () -> service.generateDigest(request));
+
+        when(chatModel.call(any(Prompt.class))).thenReturn(textResponse("   "));
+        assertThrows(IllegalStateException.class, () -> service.generateDigest(request));
+    }
+
+    @Test
+    void chatSystemPromptMentionsPeriodHoursIndependenceFromCron() {
+        AgentHarnessService service = createService(toolCallingManager, 5);
+        User user = User.builder().id(1L).username("dev").timezone("Europe/Moscow").build();
+        ChatSession chatSession = session(20L, user, null);
+        when(sessionRepository.findById(20L)).thenReturn(Optional.of(chatSession));
+        when(messageRepository.findTop20BySessionIdOrderByCreatedAtDesc(20L)).thenReturn(List.of());
+        when(chatModel.call(any(Prompt.class))).thenReturn(textResponse("Ок"));
+        when(messageRepository.save(any(ChatMessage.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.runChatTurn(20L);
+
+        ArgumentCaptor<Prompt> captor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).call(captor.capture());
+        String systemText = captor.getValue().getInstructions().getFirst().getText();
+        assertTrue(systemText.contains("periodHours"));
+    }
+
+    private AgentHarnessService createServiceWithHistory(ToolCallingManager manager, int maxSteps, DigestHistoryService historyService) {
+        DigestAgentTools digestTools = new DigestAgentTools(
+                mcpServerRepository,
+                userRepository,
+                TransactionOperations.withoutTransaction(),
+                mcpRegistrationService,
+                historyService
+        );
+        SchedulerTools schedulerTools = new SchedulerTools(scheduleService);
+        return new AgentHarnessService(
+                chatModel,
+                manager,
+                sessionRepository,
+                messageRepository,
+                digestTools,
+                schedulerTools,
+                historyMapper,
+                TransactionOperations.withoutTransaction(),
+                maxSteps
+        );
+    }
+
+    public static final class StubListUpdatesTool {
+        @Tool(name = "list_updates", description = "Stub MCP list_updates")
+        public String listUpdates(String from, String to) {
+            return "{\"updates\":[\"DEMO-1 is Done\"]}";
+        }
     }
 
     private AgentHarnessService service() {

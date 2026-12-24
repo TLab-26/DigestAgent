@@ -18,6 +18,9 @@ import java.util.Set;
 @ToString(exclude = {"user", "mcpServers"})
 public class Schedule {
 
+    public static final int DEFAULT_PERIOD_HOURS = 24;
+    public static final int MAX_PERIOD_HOURS = 8760;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -38,6 +41,10 @@ public class Schedule {
 
     @Column(name = "prompt_template", nullable = false, columnDefinition = "text")
     private String promptTemplate;
+
+    @Builder.Default
+    @Column(name = "period_hours", nullable = false)
+    private int periodHours = DEFAULT_PERIOD_HOURS;
 
     @Column(name = "last_run_at")
     private Instant lastRunAt;

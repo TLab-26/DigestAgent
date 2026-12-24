@@ -12,12 +12,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 
 public final class MockMcpServer implements AutoCloseable {
     private static final ObjectMapper JSON = new ObjectMapper();
     private final HttpServer server;
     private final String expectedBearerToken;
+    private final List<Map<String, String>> listUpdatesCalls = new CopyOnWriteArrayList<>();
     private String status = "Open";
     private String latestUpdate = "DEMO-1: текущий статус Open";
 
@@ -42,6 +44,10 @@ public final class MockMcpServer implements AutoCloseable {
 
     public URI endpoint() {
         return URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/mcp");
+    }
+
+    public List<Map<String, String>> listUpdatesCalls() {
+        return List.copyOf(listUpdatesCalls);
     }
 
     private void changeStatus(HttpExchange exchange) throws IOException {
@@ -98,6 +104,11 @@ public final class MockMcpServer implements AutoCloseable {
                                 "to", Map.of("type", "string", "format", "date-time")))))));
                 case "tools/call" -> {
                     if ("list_updates".equals(request.path("params").path("name").asString())) {
+                        var args = request.path("params").path("arguments");
+                        listUpdatesCalls.add(Map.of(
+                                "from", args.path("from").asString(""),
+                                "to", args.path("to").asString("")
+                        ));
                         response.putPOJO("result", Map.of("content", List.of(Map.of(
                                 "type", "text", "text", latestUpdate))));
                     } else {

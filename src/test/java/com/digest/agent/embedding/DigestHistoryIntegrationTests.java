@@ -1,5 +1,6 @@
 package com.digest.agent.embedding;
 
+import com.digest.agent.config.DigestIndexConfiguration;
 import com.digest.agent.domain.entity.Digest;
 import com.digest.agent.domain.entity.DigestChunk;
 import com.digest.agent.domain.entity.McpServer;
@@ -20,6 +21,9 @@ import com.digest.agent.service.DigestService;
 import com.digest.agent.service.UserService;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.AdditionalAnswers;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.ToolResponseMessage;
@@ -36,6 +40,7 @@ import org.springframework.core.task.TaskExecutor;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.data.domain.Limit;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -61,6 +66,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -82,6 +88,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Testcontainers
 class DigestHistoryIntegrationTests {
+
+    private static final String BENCH_MODEL = "nvidia/nemotron-3.5-embed-1b";
 
     @Container
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(
@@ -138,6 +146,100 @@ class DigestHistoryIntegrationTests {
     private DigestIndexWorker worker;
     @MockitoBean
     private ChatModel chatModel;
+
+    @Test
+    void configuresDefaultIndexPoolWithFourThreads() {
+        var pool = assertInstanceOf(ThreadPoolTaskExecutor.class, executor);
+        assertEquals(4, pool.getCorePoolSize());
+        assertEquals(4, pool.getMaxPoolSize());
+        assertEquals(20, pool.getQueueCapacity());
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "INDEX_BENCH_THREADS", matches = "1|2|4")
+    void measureLiveIndexing() throws Exception {
+        String apiKey = System.getenv("OPENAI_API_KEY");
+        assertNotNull(apiKey, "OPENAI_API_KEY должен быть задан для живого замера");
+        assertFalse(apiKey.isBlank(), "OPENAI_API_KEY не должен быть пустым");
+        int threads = Integer.parseInt(System.getenv("INDEX_BENCH_THREADS"));
+        var client = new OpenRouterEmbeddingClient(mapper, providerState, "https://openrouter.ai/api/v1",
+                apiKey, BENCH_MODEL);
+        long elapsed = measureIndexing(client, threads);
+        System.out.printf("Index benchmark threads=%d elapsedMs=%d indexed=8%n", threads, elapsed);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 2, 4})
+    void indexesDigestsWithBoundedPool(int threads) throws Exception {
+        var requests = new AtomicInteger();
+        var inFlight = new AtomicInteger();
+        var maxInFlight = new AtomicInteger();
+        var concurrent = new CountDownLatch(threads);
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        float[] vector = new float[2048];
+        vector[0] = 1;
+        byte[] response = mapper.writeValueAsBytes(Map.of("model", BENCH_MODEL,
+                "data", List.of(Map.of("index", 0, "embedding", vector))));
+        server.createContext("/api/v1/embeddings", exchange -> {
+            int active = inFlight.incrementAndGet();
+            maxInFlight.accumulateAndGet(active, Math::max);
+            try (exchange) {
+                exchange.getRequestBody().readAllBytes();
+                requests.incrementAndGet();
+                concurrent.countDown();
+                try {
+                    concurrent.await(5, TimeUnit.SECONDS);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+                exchange.sendResponseHeaders(200, response.length);
+                exchange.getResponseBody().write(response);
+            } finally {
+                inFlight.decrementAndGet();
+            }
+        });
+        try (var handlers = Executors.newFixedThreadPool(8)) {
+            server.setExecutor(handlers);
+            server.start();
+            try {
+                var client = new OpenRouterEmbeddingClient(mapper, providerState,
+                        "http://127.0.0.1:" + server.getAddress().getPort() + "/api/v1", "test-key", BENCH_MODEL);
+                measureIndexing(client, threads);
+                assertEquals(8, requests.get());
+                assertEquals(threads, maxInFlight.get());
+            } finally {
+                server.stop(0);
+            }
+        }
+    }
+
+    private long measureIndexing(OpenRouterEmbeddingClient embeddingClient, int threads) throws Exception {
+        var indexer = new DigestIndexService(digestRepository, chunkRepository, transactions,
+                embeddingClient, embeddingText, 60_000);
+        User owner = user();
+        var ids = IntStream.rangeClosed(1, 8).mapToObj(i -> digestService.save(owner, null, "Aurora " + i,
+                "Сборка Aurora " + i + " прошла проверку. Выпуск запланирован на " + i + " декабря.").getId())
+                .toList();
+        var pool = new DigestIndexConfiguration().digestIndexExecutor(threads, threads, 20);
+        pool.initialize();
+        try {
+            var runner = new DigestIndexWorker(indexer, digestRepository, embeddingClient, pool, 20);
+            long start = System.nanoTime();
+            for (Long id : ids) {
+                assertTrue(runner.submit(id, owner.getId()));
+            }
+            pool.getThreadPoolExecutor().shutdown();
+            assertTrue(pool.getThreadPoolExecutor().awaitTermination(210, TimeUnit.SECONDS));
+            long elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+            long indexed = digestRepository.findAllById(ids).stream()
+                    .filter(digest -> digest.getIndexedContentHash() != null).count();
+            assertEquals(ids.size(), indexed);
+            return elapsed;
+        } finally {
+            pool.destroy();
+        }
+    }
 
     @Test
     void failedGenerationIsDeferredUntilRetryTime() {
@@ -551,6 +653,191 @@ class DigestHistoryIntegrationTests {
             assertEquals(2, checkedLinks.size());
             var otherDigest = digestService.save(user(), null, "Другая сводка", "Другие данные");
             assertTrue(digestService.find(otherDigest.getId(), user.getId()).isEmpty());
+        }
+    }
+
+    @Test
+    void scopesDigestHistorySearchToScheduleWhenScheduleIdProvided() {
+        User owner = user();
+        Schedule scheduleA = scheduleRepository.save(Schedule.builder().user(owner).title("Подписка A")
+                .cronExpression("0 0 9 * * *").promptTemplate("A").build());
+        Schedule scheduleB = scheduleRepository.save(Schedule.builder().user(owner).title("Подписка B")
+                .cronExpression("0 0 9 * * *").promptTemplate("B").build());
+
+        Digest digestA = digestRepository.save(Digest.builder().user(owner).schedule(scheduleA)
+                .title("Выпуск A").content("Факт A").indexedContentHash(OpenRouterEmbeddingClient.hash("Факт A")).build());
+        Digest digestB = digestRepository.save(Digest.builder().user(owner).schedule(scheduleB)
+                .title("Выпуск B").content("Факт B").indexedContentHash(OpenRouterEmbeddingClient.hash("Факт B")).build());
+        Digest oneOff = digestRepository.save(Digest.builder().user(owner).schedule(null)
+                .title("Разовая").content("Факт R").indexedContentHash(OpenRouterEmbeddingClient.hash("Факт R")).build());
+        digestRepository.save(Digest.builder().user(owner).schedule(scheduleB)
+                .title("Не проиндексирован B").content("Черновик B").build());
+
+        chunk(digestA, 0, vector(1, 0));
+        chunk(digestB, 0, vector(1, 0));
+        chunk(oneOff, 0, vector(1, 0));
+
+        var scoped = chunkRepository.search(owner.getId(), null, null, vectorLiteral(vector(1, 0)), scheduleA.getId());
+        assertFalse(scoped.partial());
+        assertEquals(List.of(digestA.getId()), scoped.matches().stream().map(m -> m.digestId()).toList());
+
+        var unscoped = chunkRepository.search(owner.getId(), null, null, vectorLiteral(vector(1, 0)), null);
+        assertTrue(unscoped.partial());
+        assertEquals(3, unscoped.matches().size());
+    }
+
+    @Test
+    void scheduledDigestUsesConfiguredSevenDayPeriodAndBothMcpAndRagTools() throws Exception {
+        User owner = user();
+        try (var serverA = new MockMcpServer(0);
+             var serverB = new MockMcpServer(0)) {
+            McpServer sourceA = mcpServerRepository.save(McpServer.builder().user(owner).name("Jira")
+                    .url(serverA.endpoint().toString()).build());
+            McpServer sourceB = mcpServerRepository.save(McpServer.builder().user(owner).name("News")
+                    .url(serverB.endpoint().toString()).build());
+
+            Schedule target = scheduleRepository.save(Schedule.builder().user(owner).title("Ежедневная за неделю")
+                    .cronExpression("0 0 9 * * *").periodHours(168)
+                    .promptTemplate("Собери изменения за неделю без повторов")
+                    .mcpServers(Set.of(sourceA, sourceB))
+                    .nextRunAt(Instant.now().minusSeconds(60)).build());
+            Schedule other = scheduleRepository.save(Schedule.builder().user(owner).title("Чужая подписка")
+                    .cronExpression("0 0 9 * * *").promptTemplate("Другое").build());
+
+            Digest previousTarget = digestRepository.save(Digest.builder().user(owner).schedule(target)
+                    .title("Прошлый выпуск").content("Прошлая сводка по DEMO-1")
+                    .indexedContentHash(OpenRouterEmbeddingClient.hash("Прошлая сводка по DEMO-1")).build());
+            Digest otherDigest = digestRepository.save(Digest.builder().user(owner).schedule(other)
+                    .title("Чужой выпуск").content("Секретный факт другой подписки")
+                    .indexedContentHash(OpenRouterEmbeddingClient.hash("Секретный факт другой подписки")).build());
+            var previousChunk = DigestChunk.builder().digest(previousTarget).user(owner).chunkIndex(0)
+                    .chunkText("Ранее DEMO-1 была в статусе Open").build();
+            previousChunk.setEmbeddingFromFloats(vector(1, 0));
+            chunkRepository.save(previousChunk);
+            var otherChunk = DigestChunk.builder().digest(otherDigest).user(owner).chunkIndex(0)
+                    .chunkText("Чужой факт другой подписки").build();
+            otherChunk.setEmbeddingFromFloats(vector(1, 0));
+            chunkRepository.save(otherChunk);
+
+            when(client.embed(argThat(input -> input != null && input.getFirst().startsWith("query: "))))
+                    .thenReturn(List.of(vector(1, 0)));
+            when(chatModel.call(any(Prompt.class))).thenAnswer(call -> {
+                Prompt prompt = call.getArgument(0);
+                var toolResponse = prompt.getInstructions().stream()
+                        .filter(ToolResponseMessage.class::isInstance)
+                        .map(ToolResponseMessage.class::cast)
+                        .reduce((first, last) -> last);
+                if (toolResponse.isPresent()) {
+                    var responses = toolResponse.get().getResponses();
+                    assertEquals(2, responses.size());
+                    String mcpReply = responses.stream().filter(r -> "list_updates".equals(r.name()))
+                            .findFirst().orElseThrow().responseData();
+                    String ragReply = responses.stream().filter(r -> "search_digest_history".equals(r.name()))
+                            .findFirst().orElseThrow().responseData();
+                    assertTrue(mcpReply.contains("DEMO-1: текущий статус Open"));
+                    assertTrue(ragReply.contains("Ранее DEMO-1 была в статусе Open"));
+                    assertFalse(ragReply.contains("Чужой факт другой подписки"));
+                    return answer("Итог: DEMO-1 (из MCP) и ранее была Open (из RAG).");
+                }
+                var userText = prompt.getInstructions().stream()
+                        .filter(UserMessage.class::isInstance)
+                        .map(message -> message.getText())
+                        .reduce((first, last) -> last).orElseThrow();
+                assertTrue(userText.contains("DEMO-1: текущий статус Open"));
+                return new ChatResponse(List.of(new Generation(AssistantMessage.builder()
+                        .toolCalls(List.of(
+                                new AssistantMessage.ToolCall("call-mcp", "function", "list_updates",
+                                        "{\"from\":\"2026-12-01T00:00:00Z\",\"to\":\"2026-12-08T00:00:00Z\"}"),
+                                new AssistantMessage.ToolCall("call-rag", "function", "search_digest_history",
+                                        "{\"query\":\"DEMO-1\"}")
+                        )).build())));
+            });
+
+            schedulerRunner.run(target.getId());
+
+            for (MockMcpServer server : List.of(serverA, serverB)) {
+                var calls = server.listUpdatesCalls();
+                assertEquals(2, calls.size(), "Ожидался начальный опрос и дополнительный вызов инструмента модели");
+                var initial = calls.getFirst();
+                var duration = java.time.Duration.between(
+                        Instant.parse(initial.get("from")), Instant.parse(initial.get("to")));
+                assertEquals(java.time.Duration.ofDays(7), duration);
+            }
+
+            var savedDigests = digestRepository.findAll().stream()
+                    .filter(d -> d.getSchedule() != null && target.getId().equals(d.getSchedule().getId())
+                            && !previousTarget.getId().equals(d.getId()))
+                    .toList();
+            assertEquals(1, savedDigests.size());
+            String content = savedDigests.getFirst().getContent();
+            assertTrue(content.contains("из MCP"));
+            assertTrue(content.contains("из RAG"));
+        }
+    }
+
+    @Test
+    void scheduledDigestEnforcesSearchTimeoutAndSavesDigestWhenHistorySearchFails() throws Exception {
+        User owner = user();
+        try (var server = new MockMcpServer(0)) {
+            McpServer source = mcpServerRepository.save(McpServer.builder().user(owner).name("Jira")
+                    .url(server.endpoint().toString()).build());
+            Schedule target = scheduleRepository.save(Schedule.builder().user(owner).title("Устойчивый запуск")
+                    .cronExpression("0 0 9 * * *").periodHours(24)
+                    .promptTemplate("Собери изменения по DEMO-1")
+                    .mcpServers(Set.of(source))
+                    .nextRunAt(Instant.now().minusSeconds(60)).build());
+            Digest previous = digestRepository.save(Digest.builder().user(owner).schedule(target)
+                    .title("Прошлый выпуск").content("Старая сводка")
+                    .indexedContentHash(OpenRouterEmbeddingClient.hash("Старая сводка")).build());
+            var previousChunk = DigestChunk.builder().digest(previous).user(owner).chunkIndex(0)
+                    .chunkText("Ранее DEMO-1 была Open").build();
+            previousChunk.setEmbeddingFromFloats(vector(1, 0));
+            chunkRepository.save(previousChunk);
+
+            when(client.embed(argThat(input -> input != null && input.getFirst().startsWith("query: "))))
+                    .thenReturn(List.of(vector(1, 0)));
+            when(chatModel.call(any(Prompt.class))).thenAnswer(call -> {
+                Prompt prompt = call.getArgument(0);
+                var toolResponse = prompt.getInstructions().stream()
+                        .filter(ToolResponseMessage.class::isInstance)
+                        .map(ToolResponseMessage.class::cast)
+                        .reduce((first, last) -> last);
+                if (toolResponse.isPresent()) {
+                    var reply = toolResponse.get().getResponses().getFirst();
+                    assertEquals("search_digest_history", reply.name());
+                    JsonNode body = mapper.readTree(reply.responseData());
+                    assertEquals("error", body.path("status").asString());
+                    assertEquals("STORAGE_ERROR", body.path("code").asString());
+                    return answer("Сводка по MCP без истории.");
+                }
+                return toolCall("search_digest_history", "{\"query\":\"DEMO-1\"}");
+            });
+
+            long elapsedMillis;
+            try (var connection = DriverManager.getConnection(
+                    POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+                 var statement = connection.createStatement()) {
+                connection.setAutoCommit(false);
+                try {
+                    statement.execute("SET LOCAL idle_in_transaction_session_timeout = '10s'");
+                    statement.execute("LOCK TABLE digest_chunks IN ACCESS EXCLUSIVE MODE");
+                    long started = System.nanoTime();
+                    schedulerRunner.run(target.getId());
+                    elapsedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
+                } finally {
+                    connection.rollback();
+                }
+            }
+
+            assertTrue(elapsedMillis < 7_000,
+                    "Ожидался таймаут поиска ~3с вместо ожидания блокировки, прошло " + elapsedMillis + " мс");
+            var savedDigests = digestRepository.findAll().stream()
+                    .filter(d -> d.getSchedule() != null && target.getId().equals(d.getSchedule().getId())
+                            && !previous.getId().equals(d.getId()))
+                    .toList();
+            assertEquals(1, savedDigests.size());
+            assertEquals("Сводка по MCP без истории.", savedDigests.getFirst().getContent());
+            assertNotNull(scheduleRepository.findById(target.getId()).orElseThrow().getLastRunAt());
         }
     }
 
