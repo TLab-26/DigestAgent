@@ -53,7 +53,7 @@ public class DigestScheduleTask implements ScheduleTask {
                 continue;
             }
             try {
-                var result = client.callTool(URI.create(server.getUrl()), "list_updates", arguments);
+                var result = client.callTool(URI.create(server.getUrl()), server.getApiKey(), "list_updates", arguments);
                 if (Boolean.TRUE.equals(result.isError())) {
                     unavailable.add(server.getName());
                     continue;

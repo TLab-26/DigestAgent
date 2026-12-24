@@ -20,7 +20,7 @@ import java.time.Instant;
 @AllArgsConstructor
 @Builder
 @EqualsAndHashCode(of = "id")
-@ToString(exclude = {"user"})
+@ToString(exclude = {"user", "apiKey"})
 public class McpServer {
 
     @Id

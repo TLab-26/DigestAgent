@@ -10,16 +10,23 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 
 public final class MockMcpServer implements AutoCloseable {
     private static final ObjectMapper JSON = new ObjectMapper();
     private final HttpServer server;
+    private final String expectedBearerToken;
     private String status = "Open";
     private String latestUpdate = "DEMO-1: текущий статус Open";
 
     public MockMcpServer(int port) throws IOException {
+        this(port, null);
+    }
+
+    public MockMcpServer(int port, String expectedBearerToken) throws IOException {
+        this.expectedBearerToken = expectedBearerToken;
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
         server.createContext("/mcp", this::handle);
         server.createContext("/demo/status", this::changeStatus);
@@ -61,6 +68,14 @@ public final class MockMcpServer implements AutoCloseable {
             if (!exchange.getRequestMethod().equals("POST")) {
                 exchange.sendResponseHeaders(405, -1);
                 return;
+            }
+            if (expectedBearerToken != null) {
+                String auth = exchange.getRequestHeaders().getFirst("Authorization");
+                if (!Objects.equals("Bearer " + expectedBearerToken, auth)) {
+                    exchange.getResponseHeaders().set("WWW-Authenticate", "Bearer");
+                    exchange.sendResponseHeaders(401, -1);
+                    return;
+                }
             }
             var request = JSON.readTree(exchange.getRequestBody());
             var id = request.get("id");

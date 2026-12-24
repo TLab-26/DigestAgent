@@ -44,6 +44,44 @@ class ChatHistoryMapperTests {
     }
 
     @Test
+    void serializeToolCallsRedactsApiKeyForRegisterMcpServer() {
+        AssistantMessage.ToolCall original = new AssistantMessage.ToolCall(
+                "call-1", "function", "register_mcp_server",
+                "{\"name\":\"Demo\",\"url\":\"https://example.com/mcp\",\"apiKey\":\"Bearer secret-123\"}"
+        );
+
+        String json = mapper.serializeToolCalls(List.of(original));
+
+        assertNotNull(json);
+        assertFalse(json.contains("secret-123"));
+        assertTrue(original.arguments().contains("secret-123"));
+
+        List<AssistantMessage.ToolCall> restored = mapper.deserializeToolCalls(json);
+        assertEquals(1, restored.size());
+        var args = jsonMapper.readTree(restored.get(0).arguments());
+        assertEquals("Demo", args.path("name").asString());
+        assertEquals("https://example.com/mcp", args.path("url").asString());
+        assertEquals("[REDACTED]", args.path("apiKey").asString());
+    }
+
+    @Test
+    void serializeToolCallsLeavesRegisterMcpServerWithoutApiKeyIntact() {
+        List<AssistantMessage.ToolCall> toolCalls = List.of(
+                new AssistantMessage.ToolCall("call-1", "function", "register_mcp_server",
+                        "{\"name\":\"NoAuth\",\"url\":\"https://example.com/mcp\"}"),
+                new AssistantMessage.ToolCall("call-2", "function", "register_mcp_server",
+                        "{\"name\":\"NullAuth\",\"url\":\"https://example.com/mcp\",\"apiKey\":null}"),
+                new AssistantMessage.ToolCall("call-3", "function", "register_mcp_server",
+                        "{\"name\":\"BlankAuth\",\"url\":\"https://example.com/mcp\",\"apiKey\":\"   \"}")
+        );
+
+        String json = mapper.serializeToolCalls(toolCalls);
+        assertNotNull(json);
+        assertFalse(json.contains("[REDACTED]"));
+        assertEquals(toolCalls, mapper.deserializeToolCalls(json));
+    }
+
+    @Test
     void serializeToolCallsWrapsJacksonException() {
         JsonMapper failingMapper = mock(JsonMapper.class);
         JacksonException cause = mock(JacksonException.class);
