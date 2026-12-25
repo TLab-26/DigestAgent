@@ -10,7 +10,6 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -96,12 +95,6 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> 
                and done = false
             """, nativeQuery = true)
     int failInterrupted(@Param("message") String message);
-
-    @Query("""
-            select max(m.createdAt) from ChatMessage m
-            where m.session.id = :sessionId
-            """)
-    Instant findLastCreatedAt(@Param("sessionId") Long sessionId);
 
     @Query("""
             select count(m) from ChatMessage m

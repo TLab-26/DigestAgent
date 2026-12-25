@@ -128,7 +128,7 @@ class ScheduleCreationAtomicityIntegrationTests {
         ChatSession session = session();
         User other = userRepository.save(User.builder().username("other-atomic-user").build());
         long before = schedules.count();
-        String result = schedulerTools.createSchedule("Чужой диалог", "0 0 9 * * *", "Промпт", List.of(),
+        String result = schedulerTools.createSchedule("Чужой диалог", "0 0 9 * * *", "Промпт", List.of(), null,
                 new ToolContext(Map.of(DigestAgentTools.CTX_USER_ID, other.getId(),
                         DigestAgentTools.CTX_SESSION_ID, session.getId())));
         assertThat(result).contains("Не удалось создать расписание");

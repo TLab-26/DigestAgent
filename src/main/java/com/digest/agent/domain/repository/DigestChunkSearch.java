@@ -5,7 +5,11 @@ import java.util.List;
 
 public interface DigestChunkSearch {
 
-    Result search(Long userId, Instant from, Instant until, String vector);
+    default Result search(Long userId, Instant from, Instant until, String vector) {
+        return search(userId, from, until, vector, null);
+    }
+
+    Result search(Long userId, Instant from, Instant until, String vector, Long scheduleId);
 
     record Result(boolean partial, List<Match> matches) {}
 

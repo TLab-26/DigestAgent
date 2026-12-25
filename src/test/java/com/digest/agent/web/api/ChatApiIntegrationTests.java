@@ -5,6 +5,7 @@ import com.digest.agent.domain.entity.ChatMessage;
 import com.digest.agent.domain.entity.ChatSession;
 import com.digest.agent.domain.entity.Digest;
 import com.digest.agent.domain.entity.McpServer;
+import com.digest.agent.domain.entity.Schedule;
 import com.digest.agent.domain.entity.User;
 import com.digest.agent.domain.enums.McpStatus;
 import com.digest.agent.domain.enums.MessageRole;
@@ -593,6 +594,47 @@ class ChatApiIntegrationTests {
     }
 
     @Test
+    void listsOnlyActiveSchedulesInRunOrder() {
+        User user = userService.getDefaultUser();
+        User other = userRepository.save(User.builder()
+                .username("other-" + UUID.randomUUID())
+                .timezone("UTC")
+                .build());
+        ToolContext context = new ToolContext(Map.of(
+                DigestAgentTools.CTX_USER_ID, user.getId(),
+                DigestAgentTools.CTX_TIMEZONE, "UTC"));
+        Instant runAt = Instant.parse("2099-01-01T09:00:00Z");
+        saveSchedule(other, "Чужое", runAt, true, null);
+        saveSchedule(user, "Приостановленное", runAt, false, null);
+        saveSchedule(user, "Удалённое", runAt, true, Instant.now());
+
+        assertThat(schedulerTools.listActiveSchedules(context)).isEqualTo("Активных расписаний пока нет.");
+
+        Schedule later = saveSchedule(user, "Позднее", runAt.plusSeconds(3600), true, null);
+        Schedule first = saveSchedule(user, "Первое", runAt, true, null);
+        Schedule second = saveSchedule(user, "Второе", runAt, true, null);
+
+        assertThat(scheduleService.listActiveSchedules(user.getId()))
+                .extracting(Schedule::getId)
+                .containsExactly(first.getId(), second.getId(), later.getId());
+        assertThat(schedulerTools.listActiveSchedules(context))
+                .containsSubsequence("Первое", "Второе", "Позднее")
+                .doesNotContain("Чужое", "Приостановленное", "Удалённое");
+    }
+
+    private Schedule saveSchedule(User user, String title, Instant nextRunAt, boolean active, Instant deletedAt) {
+        return scheduleRepository.save(Schedule.builder()
+                .user(user)
+                .title(title)
+                .cronExpression("0 0 9 * * *")
+                .promptTemplate("Собери сводку")
+                .nextRunAt(nextRunAt)
+                .isActive(active)
+                .deletedAt(deletedAt)
+                .build());
+    }
+
+    @Test
     void limitsSessionsDigestsAndSchedulesToOwner() throws Exception {
         User other = userRepository.save(User.builder()
                 .username("other-" + UUID.randomUUID())
@@ -731,7 +773,7 @@ class ChatApiIntegrationTests {
         ChatSession session = createSession("Диалог с агентом");
 
         String reply = schedulerTools.createSchedule("Дайджест по релизам", "0 0 9 * * *",
-                "Собери сводку", List.of(), new ToolContext(Map.of(
+                "Собери сводку", List.of(), null, new ToolContext(Map.of(
                         DigestAgentTools.CTX_USER_ID, user.getId(),
                         DigestAgentTools.CTX_TIMEZONE, user.getTimezone(),
                         DigestAgentTools.CTX_SESSION_ID, session.getId())));
