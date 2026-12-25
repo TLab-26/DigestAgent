@@ -126,6 +126,31 @@ class SchedulerToolsTests {
     }
 
     @Test
+    void createSchedulePassesNumericSessionIdAlongWithPeriod() {
+        ToolContext context = new ToolContext(Map.of(
+                DigestAgentTools.CTX_USER_ID, 1L, DigestAgentTools.CTX_SESSION_ID, 42));
+        Schedule created = Schedule.builder().id(7L).title("Новости").periodHours(6).build();
+        when(scheduleService.createSchedule(1L, "Новости", "0 0 9 * * *", "Итоги", List.of(), 6, 42L))
+                .thenReturn(created);
+
+        String result = tools.createSchedule("Новости", "0 0 9 * * *", "Итоги", List.of(), 6, context);
+
+        assertTrue(result.contains("id=7"));
+        verify(scheduleService).createSchedule(1L, "Новости", "0 0 9 * * *", "Итоги", List.of(), 6, 42L);
+        verifyNoMoreInteractions(scheduleService);
+    }
+
+    @Test
+    void createScheduleRejectsNonNumericSessionIdBeforeCallingService() {
+        ToolContext context = new ToolContext(Map.of(
+                DigestAgentTools.CTX_USER_ID, 1L, DigestAgentTools.CTX_SESSION_ID, "42"));
+
+        assertThrows(IllegalStateException.class, () ->
+                tools.createSchedule("Новости", "0 0 9 * * *", "Итоги", List.of(), null, context));
+        verifyNoInteractions(scheduleService);
+    }
+
+    @Test
     void createScheduleReturnsReadableErrorOnInvalidCron() {
         when(scheduleService.createSchedule(1L, "Test", "0 9 * * *", "Prompt", null, null))
                 .thenThrow(new InvalidScheduleCronException(null, "invalid cron expression"));

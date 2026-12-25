@@ -51,14 +51,14 @@ public class SchedulerTools {
         Long userId = requireUserId(toolContext);
         ZoneId zoneId = resolveZoneId(toolContext);
         try {
-            Schedule created = scheduleService.createSchedule(
-                    userId, title, cronExpression, promptTemplate, mcpServerIds, periodHours
-            );
-            Object rawSession = toolContext == null ? null
-                    : toolContext.getContext().get(DigestAgentTools.CTX_SESSION_ID);
-            if (rawSession instanceof Number number) {
-                scheduleService.attachOriginSession(userId, created.getId(), number.longValue());
+            Object rawSession = toolContext.getContext().get(DigestAgentTools.CTX_SESSION_ID);
+            if (rawSession != null && !(rawSession instanceof Number)) {
+                throw new IllegalStateException("Некорректный тип sessionId в ToolContext");
             }
+            Schedule created = rawSession instanceof Number number
+                    ? scheduleService.createSchedule(userId, title, cronExpression, promptTemplate,
+                            mcpServerIds, periodHours, number.longValue())
+                    : scheduleService.createSchedule(userId, title, cronExpression, promptTemplate, mcpServerIds, periodHours);
             return "Расписание создано:\n" + formatSchedule(created, zoneId);
         } catch (InvalidScheduleCronException exception) {
             return "Ошибка: некорректное cron-выражение '" + cronExpression
