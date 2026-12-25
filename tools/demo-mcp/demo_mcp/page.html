@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Обновления команды · DigestAgent</title>
+  <link rel="icon" href="data:,">
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #f6f7fb; color: #172540; font: 16px/1.5 system-ui, sans-serif }
+    header { border-bottom: 1px solid #dde3ee; background: white }
+    nav, main { width: min(1100px, 92%); margin: auto }
+    nav, strong { display: flex; align-items: center; gap: 10px }
+    nav { justify-content: space-between; height: 68px }
+    strong { letter-spacing: -.5px; font-size: 19px }
+    nav span { color: #335285; font-size: 14px }
+    h1 { font-size: clamp(27px, 4vw, 38px); letter-spacing: -1.3px; margin: 32px 0 24px }
+    h2 { font-size: 21px; margin: 0 0 16px; letter-spacing: -.45px }
+    h2 span { margin-left: 6px; padding: 3px 9px; font-size: 15px; border-radius: 12px; background: #e8edff; color: #2949b6 }
+    .columns { display: grid; grid-template-columns: 2fr 3fr; align-items: start; gap: 28px; padding-bottom: 45px }
+    form, section { min-width: 0; padding: 24px; border: 1px solid #dde3ee; background: white; border-radius: 16px }
+    label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px }
+    input, textarea, button { padding: 10px 12px; width: 100%; border: 1px solid #bac6d9; border-radius: 8px; font: inherit; color: inherit }
+    input, textarea { display: block; margin-bottom: 18px; outline-color: #3851da }
+    textarea { resize: vertical }
+    button { cursor: pointer; background: #3452d3; color: white; border: none; font-weight: 600 }
+    button:hover { background: #223fae }
+    small, code, time { font-size: 13px; color: #52647f }
+    small { display: block; margin-top: 16px }
+    [role]:not(:empty) { padding: 12px; margin-bottom: 16px; font-size: 15px; border-radius: 8px; color: #03614a; background: #e2f7ef }
+    [role=alert]:not(:empty) { color: #982332; background: #ffebed }
+    ol { list-style: none; padding: 0; margin: 0 }
+    li { padding: 17px 0 17px 20px; position: relative; border-top: 1px solid #e4e9f2; overflow-wrap: anywhere }
+    li:last-child { padding-bottom: 0 }
+    li::before { content: ""; position: absolute; left: 0; top: 26px; width: 8px; height: 8px; border-radius: 50%; background: #9ba9c0 }
+    li:first-child::before { background: #3452d3; box-shadow: 0 0 0 4px #e8edff }
+    h3 { font-size: 17px; margin: 4px 0 }
+    p { margin: 0 0 6px; color: #394862; white-space: pre-wrap }
+    @media (max-width: 760px) {
+      .columns { grid-template-columns: 1fr; gap: 18px }
+      nav span { font-size: 12px }
+      form, section { padding: 18px }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <nav>
+      <strong>
+        <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
+          <rect width="30" height="30" rx="8" fill="#3452d3"/>
+          <path d="M8 9h14M8 15h14M8 21h8" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+        DigestAgent
+      </strong>
+      <span>Демо-источник MCP</span>
+    </nav>
+  </header>
+  <main>
+    <h1>Обновления команды</h1>
+    <div class="columns">
+      <form method="post" action="/admin/updates">
+        <h2>Новая запись</h2>
+        <div role="$role">$message</div>
+        <label for="title">Заголовок</label>
+        <input id="title" name="title" value="$title" placeholder="Например, релиз бота" required>
+        <label for="body">Текст</label>
+        <textarea id="body" name="body" rows="5" placeholder="Что изменилось в проекте?" required>$body</textarea>
+        <button type="submit">Добавить</button>
+        <small>Используйте только тестовые данные. При перезапуске сервера добавленные записи исчезнут.</small>
+      </form>
+      <section>
+        <h2>Записи источника <span>$count</span></h2>
+        <ol>$entries</ol>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

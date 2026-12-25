@@ -102,6 +102,27 @@ services:
     networks:
       - digest_network
 
+  demo-mcp:
+    image: python:3.11-slim
+    container_name: digest-demo-mcp
+    restart: unless-stopped
+    working_dir: /workspace/tools/demo-mcp
+    command: ["python", "-m", "demo_mcp"]
+    environment:
+      DEMO_MCP_HOST: "0.0.0.0"
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./tools/demo-mcp:/workspace/tools/demo-mcp:ro
+    ports:
+      - "127.0.0.1:8092:8092"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8092/ui', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - digest_network
+
   frontend:
     build:
       context: ./frontend
