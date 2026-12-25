@@ -636,6 +636,8 @@ class AgentHarnessServiceTests {
         assertTrue(systemText.contains("168"));
         assertTrue(systemText.contains("list_updates"));
         assertTrue(systemText.contains("search_digest_history"));
+        assertTrue(systemText.contains("Перед составлением сводки обязательно вызови search_digest_history"));
+        assertTrue(systemText.contains("Не включай в выпуск записи, события и ссылки (URL)"));
         assertTrue(systemText.contains("Jira"));
     }
 
