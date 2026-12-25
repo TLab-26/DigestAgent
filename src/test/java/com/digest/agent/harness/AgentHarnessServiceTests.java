@@ -2,6 +2,7 @@ package com.digest.agent.harness;
 
 import com.digest.agent.domain.entity.ChatMessage;
 import com.digest.agent.domain.entity.ChatSession;
+import com.digest.agent.domain.entity.Digest;
 import com.digest.agent.domain.entity.McpServer;
 import com.digest.agent.domain.entity.User;
 import com.digest.agent.domain.enums.McpStatus;
@@ -13,9 +14,14 @@ import com.digest.agent.domain.repository.UserRepository;
 import com.digest.agent.embedding.DigestHistoryService;
 import com.digest.agent.embedding.HistoryResponse;
 import com.digest.agent.harness.tools.DigestAgentTools;
+import com.digest.agent.harness.tools.OneTimeDigestTools;
 import com.digest.agent.harness.tools.SchedulerTools;
 import com.digest.agent.mcp.McpRegistrationService;
+import com.digest.agent.mcp.McpSourceClient;
 import com.digest.agent.scheduler.ScheduleService;
+import com.digest.agent.service.DigestGenerator;
+import com.digest.agent.service.DigestService;
+import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
@@ -39,11 +45,14 @@ import org.springframework.ai.tool.method.MethodToolCallbackProvider;
 import org.springframework.transaction.support.TransactionOperations;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.net.URI;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -61,6 +70,8 @@ class AgentHarnessServiceTests {
     private final McpServerRepository mcpServerRepository = mock(McpServerRepository.class);
     private final UserRepository userRepository = mock(UserRepository.class);
     private final McpRegistrationService mcpRegistrationService = mock(McpRegistrationService.class);
+    private final McpSourceClient mcpSourceClient = mock(McpSourceClient.class);
+    private final DigestService digestService = mock(DigestService.class);
     private final ScheduleService scheduleService = mock(ScheduleService.class);
     private final ChatHistoryMapper historyMapper = new ChatHistoryMapper(JsonMapper.builder().build());
 
@@ -79,6 +90,8 @@ class AgentHarnessServiceTests {
                 sessionRepository,
                 messageRepository,
                 digestTools,
+                new OneTimeDigestTools(mcpServerRepository, userRepository,
+                        new DigestGenerator(chatModel, mcpSourceClient, JsonMapper.builder().build()), digestService),
                 schedulerTools,
                 historyMapper,
                 TransactionOperations.withoutTransaction(),
@@ -154,6 +167,9 @@ class AgentHarnessServiceTests {
         assertTrue(systemMessage.getText().contains("Europe/Samara"));
         assertTrue(systemMessage.getText().contains("Пишет на Java"));
         assertTrue(systemMessage.getText().contains("Обсуждали дайджест"));
+        assertTrue(systemMessage.getText().contains("create_one_time_digest"));
+        assertTrue(systemMessage.getText().contains("create_schedule"));
+        assertTrue(systemMessage.getText().contains("search_digest_history"));
 
         assertEquals("Первый вопрос", instructions.get(1).getText());
         assertEquals("Прошлый ответ", instructions.get(2).getText());
@@ -168,6 +184,7 @@ class AgentHarnessServiceTests {
                 "list_mcp_servers",
                 "save_user_preference",
                 "search_digest_history",
+                "create_one_time_digest",
                 "create_schedule",
                 "list_active_schedules",
                 "list_schedules",
@@ -240,7 +257,7 @@ class AgentHarnessServiceTests {
         ToolCallingChatOptions options = assertInstanceOf(ToolCallingChatOptions.class, promptCaptor.getValue().getOptions());
         assertEquals("test-model", options.getModel());
         assertEquals(0.3, options.getTemperature());
-        assertEquals(10, options.getToolCallbacks().size());
+        assertEquals(11, options.getToolCallbacks().size());
         assertEquals(1L, options.getToolContext().get(DigestAgentTools.CTX_USER_ID));
     }
 
@@ -493,49 +510,73 @@ class AgentHarnessServiceTests {
     }
 
     @Test
-    void generateDigestWithPromptTemplateReturnsModelText() {
-        when(chatModel.call(any(Prompt.class))).thenReturn(textResponse("Готовый дайджест"));
+    void retriesConflictingToolCallsWithoutExecutingOrPersistingEitherAction() {
+        var service = createService(toolCallingManager, 2);
+        var user = User.builder().id(1L).build();
+        when(sessionRepository.findById(21L)).thenReturn(Optional.of(session(21L, user, null)));
+        when(messageRepository.findTop20BySessionIdOrderByCreatedAtDesc(21L)).thenReturn(List.of());
+        when(messageRepository.save(any(ChatMessage.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(chatModel.call(any(Prompt.class))).thenReturn(
+                toolCallResponse("", List.of(
+                        new AssistantMessage.ToolCall("one", "function", "create_one_time_digest", "{}"),
+                        new AssistantMessage.ToolCall("daily", "function", "create_schedule", "{}"))),
+                textResponse("Какие источники включить в сводку?"));
 
-        String digest = service().generateDigest("Собери сводку");
+        var reply = service.runChatTurn(21L);
 
-        assertEquals("Готовый дайджест", digest);
-        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
-        verify(chatModel).call(promptCaptor.capture());
-        assertTrue(promptCaptor.getValue().getContents().contains("Собери сводку"));
+        assertEquals("Какие источники включить в сводку?", reply.getContent());
+        verifyNoInteractions(toolCallingManager, scheduleService, digestService, mcpSourceClient);
+        verify(messageRepository).save(reply);
+        var prompts = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel, times(2)).call(prompts.capture());
+        assertTrue(prompts.getValue().getContents().contains("Предыдущая группа вызовов не выполнена"));
     }
 
     @Test
-    void generateDigestWithSourceDataBuildsSystemAndUserMessages() {
-        when(chatModel.call(any(Prompt.class))).thenReturn(textResponse("Сводка по источникам"));
+    void createsOneTimeDigestWithSelectedSourceAndReturnsExactTextAndLink() {
+        var service = createService(ToolCallingManager.builder().build(), 3);
+        var user = User.builder().id(1L).build();
+        var mail = McpServer.builder().id(5L).user(user).name("Почта").url("https://mail.local/mcp").build();
+        var news = McpServer.builder().id(6L).user(user).name("Новости").url("https://news.local/mcp").build();
+        var request = ChatMessage.builder().role(MessageRole.user)
+                .content("Что нового в моей почте? Сделай краткую сводку").build();
+        when(sessionRepository.findById(20L)).thenReturn(Optional.of(session(20L, user, null)));
+        when(messageRepository.findTop20BySessionIdOrderByCreatedAtDesc(20L)).thenReturn(List.of(request));
+        when(messageRepository.save(any(ChatMessage.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(mcpServerRepository.findByUserIdOrderByCreatedAtAsc(1L)).thenReturn(List.of(mail, news));
+        when(mcpServerRepository.findByUserIdAndIdIn(1L, Set.of(5L))).thenReturn(List.of(mail));
+        when(mcpSourceClient.callTool(eq(URI.create(mail.getUrl())), eq("list_updates"), anyMap()))
+                .thenReturn(CallToolResult.builder().addTextContent("[{\"subject\":\"Встреча\"}]").build());
 
-        String digest = service().generateDigest("Промпт", "Событие 1");
+        String text = "Почта\n\n- Назначена встреча.";
+        when(chatModel.call(any(Prompt.class))).thenReturn(
+                toolCallResponse("", List.of(new AssistantMessage.ToolCall("list", "function", "list_mcp_servers", "{}"))),
+                toolCallResponse("", List.of(new AssistantMessage.ToolCall("create", "function", "create_one_time_digest",
+                        """
+                        {"title":"Моя почта","prompt":"Кратко о письмах","mcpServerIds":[5,5]}
+                        """))),
+                textResponse(text));
+        when(digestService.save(user, null, "Моя почта", text))
+                .thenReturn(Digest.builder().id(42L).content(text).build());
 
-        assertEquals("Сводка по источникам", digest);
-        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
-        verify(chatModel).call(promptCaptor.capture());
-        List<Message> instructions = promptCaptor.getValue().getInstructions();
-        assertEquals(2, instructions.size());
-        SystemMessage systemMessage = assertInstanceOf(SystemMessage.class, instructions.get(0));
-        assertTrue(systemMessage.getText().contains("Составь дайджест на русском"));
-        UserMessage userMessage = assertInstanceOf(UserMessage.class, instructions.get(1));
-        assertTrue(userMessage.getText().contains("Промпт"));
-        assertTrue(userMessage.getText().contains("Данные MCP-источников:\nСобытие 1"));
-    }
+        var response = service.runChatTurn(20L);
 
-    @Test
-    void generateDigestThrowsWhenModelReturnsEmptyOrBlank() {
-        AgentHarnessService service = service();
-
-        when(chatModel.call(any(Prompt.class))).thenReturn(new ChatResponse(List.of()));
-        IllegalStateException emptyEx = assertThrows(IllegalStateException.class,
-                () -> service.generateDigest("Собери сводку"));
-        assertTrue(emptyEx.getMessage().contains("empty digest"));
-
-        when(chatModel.call(any(Prompt.class))).thenReturn(textResponse(""));
-        assertThrows(IllegalStateException.class, () -> service.generateDigest("Собери сводку"));
-
-        when(chatModel.call(any(Prompt.class))).thenReturn(textResponse("   "));
-        assertThrows(IllegalStateException.class, () -> service.generateDigest("Собери сводку", "Данные"));
+        assertEquals(text + "\n\n[Открыть сводку](/digests/42)", response.getContent());
+        verify(digestService).save(user, null, "Моя почта", text);
+        verifyNoInteractions(scheduleService);
+        ArgumentCaptor<Map<String, Object>> args = ArgumentCaptor.captor();
+        verify(mcpSourceClient).callTool(eq(URI.create(mail.getUrl())), eq("list_updates"), args.capture());
+        verifyNoMoreInteractions(mcpSourceClient);
+        Instant from = Instant.parse((String) args.getValue().get("from"));
+        Instant to = Instant.parse((String) args.getValue().get("to"));
+        assertEquals(Duration.ofHours(24), Duration.between(from, to));
+        var prompts = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel, times(3)).call(prompts.capture());
+        String generation = prompts.getValue().getContents();
+        assertTrue(generation.contains("Кратко о письмах"));
+        assertTrue(generation.contains("Встреча"));
+        assertFalse(generation.contains("Новости"));
     }
 
     @Test
@@ -595,6 +636,8 @@ class AgentHarnessServiceTests {
         assertTrue(systemText.contains("168"));
         assertTrue(systemText.contains("list_updates"));
         assertTrue(systemText.contains("search_digest_history"));
+        assertTrue(systemText.contains("Перед составлением сводки обязательно вызови search_digest_history"));
+        assertTrue(systemText.contains("Не включай в выпуск записи, события и ссылки (URL)"));
         assertTrue(systemText.contains("Jira"));
     }
 
@@ -709,6 +752,8 @@ class AgentHarnessServiceTests {
                 sessionRepository,
                 messageRepository,
                 digestTools,
+                new OneTimeDigestTools(mcpServerRepository, userRepository,
+                        new DigestGenerator(chatModel, mcpSourceClient, JsonMapper.builder().build()), digestService),
                 schedulerTools,
                 historyMapper,
                 TransactionOperations.withoutTransaction(),
@@ -721,9 +766,5 @@ class AgentHarnessServiceTests {
         public String listUpdates(String from, String to) {
             return "{\"updates\":[\"DEMO-1 is Done\"]}";
         }
-    }
-
-    private AgentHarnessService service() {
-        return createService(toolCallingManager, 5);
     }
 }
