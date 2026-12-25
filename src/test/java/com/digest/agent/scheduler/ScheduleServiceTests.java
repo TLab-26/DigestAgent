@@ -292,9 +292,11 @@ class ScheduleServiceTests {
         assertFalse(schedule.isActive());
         assertNull(schedule.getNextRunAt());
         assertNull(schedule.getLockedUntil());
+
+        Instant beforeResume = Instant.now();
         service.updateSchedule(1L, 7L, null, null, null, true, null);
         assertTrue(schedule.isActive());
-        assertTrue(schedule.getNextRunAt().isAfter(Instant.now()));
+        assertTrue(schedule.getNextRunAt().isAfter(beforeResume));
         assertNull(schedule.getLockedUntil());
     }
 

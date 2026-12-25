@@ -9,6 +9,8 @@ import com.digest.agent.domain.exception.InvalidScheduleException;
 import com.digest.agent.domain.exception.InvalidScheduleTimezoneException;
 import com.digest.agent.scheduler.ScheduleService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.method.MethodToolCallbackProvider;
@@ -228,22 +230,30 @@ class SchedulerToolsTests {
         assertTrue(missing.contains("99"));
     }
 
-    @Test
-    void deleteScheduleReportsSuccessAndHandlesMissing() {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void deleteScheduleHidesStaleNextRunRegardlessOfActiveFlag(boolean active) {
         Schedule deleted = Schedule.builder()
                 .id(7L)
                 .title("Удалённый дайджест")
                 .cronExpression("0 0 9 * * *")
                 .promptTemplate("Старый промпт")
-                .isActive(false)
+                .isActive(active)
+                .deletedAt(Instant.parse("2026-11-20T05:00:00Z"))
+                .nextRunAt(Instant.parse("2026-11-21T06:00:00Z"))
                 .build();
         when(scheduleService.deleteSchedule(1L, 7L)).thenReturn(deleted);
 
         String success = tools.deleteSchedule(7L, context(1L, "Europe/Moscow"));
         assertTrue(success.contains("Расписание удалено"));
         assertTrue(success.contains("История сводок сохранена"));
-        assertTrue(success.contains("на паузе"));
+        assertTrue(success.contains("статус: удалено"));
+        assertTrue(success.contains("следующий запуск: не запланирован"));
+        assertFalse(success.contains("на паузе"));
+    }
 
+    @Test
+    void deleteScheduleReportsMissingSchedule() {
         when(scheduleService.deleteSchedule(1L, 99L))
                 .thenThrow(new ScheduleNotFoundException(99L));
         String missing = tools.deleteSchedule(99L, context(1L, "Europe/Moscow"));

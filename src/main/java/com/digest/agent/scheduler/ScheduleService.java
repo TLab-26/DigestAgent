@@ -191,9 +191,9 @@ public class ScheduleService {
             schedule.setActive(isActive);
             if (!isActive) {
                 schedule.setNextRunAt(null);
-                schedule.setLockedUntil(null);
-            } else if (reactivating) {
-                // Добровольная пауза завершает старый цикл планирования и его отсрочку.
+            }
+            // Старые версии сохраняли отсрочку при паузе, и миграция V7 её не сбрасывает.
+            if (!isActive || reactivating) {
                 schedule.setLockedUntil(null);
             }
         }

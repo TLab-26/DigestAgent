@@ -9,6 +9,7 @@ import com.digest.agent.harness.tools.SchedulerTools;
 import com.digest.agent.scheduler.DigestScheduleTask;
 import com.digest.agent.scheduler.ScheduleService;
 import com.digest.agent.scheduler.SchedulerRunner;
+import com.digest.agent.scheduler.SchedulerWorker;
 import com.digest.agent.service.DigestService;
 import com.digest.agent.service.UserService;
 import org.flywaydb.core.Flyway;
@@ -50,8 +51,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties = {
         "console.chat.enabled=false",
-        "digest.embedding.poll-delay-ms=3600000",
-        "digest.scheduler.poll-delay-ms=3600000",
         "spring.ai.openai.api-key=test-key"
 })
 @AutoConfigureMockMvc
@@ -79,8 +78,10 @@ class ScheduleLifecycleIntegrationTests {
                  var statement = connection.createStatement()) {
                 statement.executeUpdate("INSERT INTO users (username) VALUES ('default')");
                 try (var result = statement.executeQuery("""
-                        INSERT INTO schedules (user_id, title, cron_expression, prompt_template, is_active, next_run_at)
-                        SELECT id, 'До V7', '0 0 9 * * *', 'Промпт', false, now() - interval '1 day'
+                        INSERT INTO schedules (user_id, title, cron_expression, prompt_template, is_active,
+                                               next_run_at, locked_until)
+                        SELECT id, 'До V7', '0 0 9 * * *', 'Промпт', false,
+                               now() - interval '1 day', now() + interval '5 minutes'
                         FROM users WHERE username = 'default' RETURNING id
                         """)) {
                     result.next();
@@ -102,6 +103,7 @@ class ScheduleLifecycleIntegrationTests {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private MockMvc mockMvc;
     @MockitoBean private DigestScheduleTask task;
+    @MockitoBean private SchedulerWorker schedulerWorker;
     @MockitoBean private DigestIndexWorker indexWorker;
 
     @Test
@@ -114,9 +116,14 @@ class ScheduleLifecycleIntegrationTests {
         // Flyway при запуске приложения применяет V7 и последующие миграции.
         assertThat(jdbc.queryForObject("SELECT success FROM flyway_schema_history WHERE version = '7'", Boolean.class)).isTrue();
         assertState(legacyId, "paused");
-        assertThat(schedules.findById(legacyId).orElseThrow().getDeletedAt()).isNull();
+        Schedule legacy = schedules.findById(legacyId).orElseThrow();
+        assertThat(legacy.getDeletedAt()).isNull();
+        assertThat(legacy.getLockedUntil()).isNotNull();
+        Instant beforeLegacyResume = Instant.now();
         assertThat(tools.updateSchedule(legacyId, null, null, null, true, null, null, context)).contains("активно");
-        assertThat(schedules.findById(legacyId).orElseThrow().getNextRunAt()).isAfter(Instant.now());
+        Schedule resumed = schedules.findById(legacyId).orElseThrow();
+        assertThat(resumed.getLockedUntil()).isNull();
+        assertThat(resumed.getNextRunAt()).isAfter(beforeLegacyResume);
 
         Schedule paused = create(user, "Приостановленное");
         pausedId = paused.getId();
@@ -125,9 +132,10 @@ class ScheduleLifecycleIntegrationTests {
                 .contains("на паузе", "следующий запуск: не запланирован");
         assertState(pausedId, "paused");
         assertThat(schedules.findById(pausedId).orElseThrow().getLockedUntil()).isNull();
+        Instant beforeResume = Instant.now();
         assertThat(tools.updateSchedule(pausedId, null, null, null, true, null, null, context)).contains("активно");
         assertState(pausedId, "active");
-        assertThat(schedules.findById(pausedId).orElseThrow().getNextRunAt()).isAfter(Instant.now());
+        assertThat(schedules.findById(pausedId).orElseThrow().getNextRunAt()).isAfter(beforeResume);
         tools.updateSchedule(pausedId, null, null, null, false, null, null, context);
 
         Schedule active = create(user, "Удалённое активное");
@@ -146,11 +154,12 @@ class ScheduleLifecycleIntegrationTests {
 
         // После возобновления реально наступивший плановый запуск снова исполняется.
         jdbc.update("UPDATE schedules SET next_run_at = now() - interval '1 minute' WHERE id = ?", legacyId);
+        Instant beforeRun = Instant.now();
         runner.run(legacyId);
         verify(task).execute(argThat(schedule -> schedule.getId().equals(legacyId)));
         Schedule completed = schedules.findById(legacyId).orElseThrow();
         assertThat(completed.getLastRunAt()).isNotNull();
-        assertThat(completed.getNextRunAt()).isAfter(Instant.now());
+        assertThat(completed.getNextRunAt()).isAfter(beforeRun);
     }
 
     @Test
