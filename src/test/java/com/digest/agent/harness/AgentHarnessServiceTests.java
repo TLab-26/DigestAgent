@@ -451,8 +451,28 @@ class AgentHarnessServiceTests {
         verify(chatModel, times(1)).call(any(Prompt.class));
     }
 
-    @Test
-    void runChatTurnExecutesRealToolThroughDefaultToolCallingManager() {
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", " ", "list-1"})
+    void rejectsMissingOrDuplicateScheduleCallIdBeforeSavingOrExecutingTools(String callId) {
+        AgentHarnessService service = createService(toolCallingManager, 3);
+        ChatSession session = session(19L, User.builder().id(1L).build(), null);
+        when(sessionRepository.findById(19L)).thenReturn(Optional.of(session));
+        when(chatModel.call(any(Prompt.class))).thenReturn(toolCallResponse("", List.of(
+                new AssistantMessage.ToolCall("list-1", "function", "list_active_schedules", "{}"),
+                new AssistantMessage.ToolCall(callId, "function", "create_schedule", "{}")
+        )));
+
+        var error = assertThrows(IllegalStateException.class, () -> service.runChatTurn(19L));
+
+        assertTrue(error.getMessage().contains("toolCallId"));
+        verify(messageRepository, never()).save(any(ChatMessage.class));
+        verifyNoInteractions(toolCallingManager, scheduleService);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"call-1", ""})
+    void runChatTurnExecutesRealToolThroughDefaultToolCallingManager(String callId) {
         ToolCallingManager realToolCallingManager = ToolCallingManager.builder().build();
         AgentHarnessService service = createService(realToolCallingManager, 3);
         User user = User.builder().id(1L).username("dev").timezone("Europe/Moscow").build();
@@ -471,7 +491,7 @@ class AgentHarnessServiceTests {
         when(messageRepository.save(any(ChatMessage.class))).thenAnswer(inv -> inv.getArgument(0));
 
         ChatResponse callResponse = toolCallResponse("", List.of(
-                new AssistantMessage.ToolCall("call-1", "function", "list_mcp_servers", "{}")
+                new AssistantMessage.ToolCall(callId, "function", "list_mcp_servers", "{}")
         ));
         when(chatModel.call(any(Prompt.class))).thenReturn(callResponse, textResponse("Готово"));
 
@@ -487,7 +507,8 @@ class AgentHarnessServiceTests {
                 ToolResponseMessage.class,
                 secondPromptMessages.get(secondPromptMessages.size() - 1)
         );
-        String toolOutput = toolResponseMessage.getResponses().get(0).responseData();
+        assertEquals(callId, toolResponseMessage.getResponses().getFirst().id());
+        String toolOutput = toolResponseMessage.getResponses().getFirst().responseData();
         assertTrue(toolOutput.contains("YouTrack"));
         assertTrue(toolOutput.contains("ACTIVE"));
     }

@@ -2,6 +2,7 @@ package com.digest.agent.web.api;
 
 import com.digest.agent.domain.entity.ChatMessage;
 import com.digest.agent.domain.entity.ChatSession;
+import com.digest.agent.domain.entity.Schedule;
 import com.digest.agent.domain.entity.User;
 import com.digest.agent.domain.enums.MessageRole;
 import com.digest.agent.domain.enums.RequestStatus;
@@ -13,11 +14,13 @@ import com.digest.agent.embedding.DigestIndexWorker;
 import com.digest.agent.harness.AgentHarnessService;
 import com.digest.agent.harness.tools.DigestAgentTools;
 import com.digest.agent.harness.tools.SchedulerTools;
+import com.digest.agent.scheduler.SchedulerWorker;
 import com.digest.agent.service.UserService;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
+import org.mockito.ArgumentCaptor;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
@@ -27,10 +30,12 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.testcontainers.junit.jupiter.Container;
@@ -38,13 +43,17 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -52,8 +61,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties = {
         "console.chat.enabled=false",
-        "digest.embedding.poll-delay-ms=3600000",
-        "digest.scheduler.poll-delay-ms=3600000",
         "spring.ai.openai.api-key=test-key"
 })
 @AutoConfigureMockMvc
@@ -78,10 +85,11 @@ class ScheduleCreationAtomicityIntegrationTests {
     @Autowired private UserRepository userRepository;
     @Autowired private ChatSessionRepository sessions;
     @Autowired private ChatMessageRepository messages;
-    @Autowired private ScheduleRepository schedules;
+    @MockitoSpyBean private ScheduleRepository schedules;
     @Autowired private MockMvc mockMvc;
     @MockitoBean private ChatModel model;
     @MockitoBean private DigestIndexWorker indexWorker;
+    @MockitoBean private SchedulerWorker schedulerWorker;
 
     private static Long failedSessionId;
     private static UUID failedRequestId;
@@ -165,8 +173,17 @@ class ScheduleCreationAtomicityIntegrationTests {
         long before = schedules.count();
         // В PostgreSQL tool_call_id имеет длину 128. INSERT результата падает после INSERT расписания.
         when(model.call(any(Prompt.class))).thenReturn(calls(create("x".repeat(129), "Откат")));
-        assertThatThrownBy(() -> harness.runChatTurn(failedSessionId, failedRequestId))
-                .isInstanceOf(RuntimeException.class);
+        var failure = assertThrows(DataIntegrityViolationException.class,
+                () -> harness.runChatTurn(failedSessionId, failedRequestId));
+        var cause = assertInstanceOf(SQLException.class, failure.getMostSpecificCause());
+        assertThat(cause.getSQLState()).isEqualTo("22001"); // string_data_right_truncation
+
+        // IDENTITY выдаёт ID при INSERT. Проверяем, что до ошибки было что откатывать.
+        var inserted = ArgumentCaptor.forClass(Schedule.class);
+        verify(schedules).save(inserted.capture());
+        assertThat(inserted.getValue().getTitle()).isEqualTo("Откат");
+        assertThat(inserted.getValue().getId()).isNotNull();
+        assertThat(schedules.findById(inserted.getValue().getId())).isEmpty();
         assertThat(schedules.count()).isEqualTo(before);
         assertThat(responses(failedSessionId, failedRequestId)).isEmpty();
     }

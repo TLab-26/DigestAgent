@@ -125,13 +125,13 @@ public class AgentHarnessService {
                 return saveFinalAssistantMessage(sessionId, text, requestId);
             }
 
-            // 1. Фиксируем намерение модели вызвать инструменты в chat_messages
+            // 1. Проверяем шаг до записи вызовов в историю.
+            Set<String> persistedResponses = new HashSet<>();
+            Prompt executionPrompt = withAtomicScheduleCreation(prompt, assistantMessage, snapshot, requestId, persistedResponses);
             String toolCallsJson = historyMapper.serializeToolCalls(assistantMessage.getToolCalls());
             saveAssistantToolCallMessage(sessionId, assistantMessage.getText(), toolCallsJson, requestId);
 
             // 2. Выполняем инструменты через ToolCallingManager
-            Set<String> persistedResponses = new HashSet<>();
-            Prompt executionPrompt = withAtomicScheduleCreation(prompt, assistantMessage, snapshot, requestId, persistedResponses);
             ToolExecutionResult executionResult = toolCallingManager.executeToolCalls(executionPrompt, response);
             ToolResponseMessage toolResponseMessage = extractLastToolResponse(executionResult);
 
@@ -204,6 +204,10 @@ public class AgentHarnessService {
      */
     private Prompt withAtomicScheduleCreation(Prompt prompt, AssistantMessage assistant, TurnSnapshot snapshot,
                                                UUID requestId, Set<String> persistedResponses) {
+        if (assistant.getToolCalls().stream().noneMatch(call -> CREATE_SCHEDULE.equals(call.name()))) {
+            return prompt;
+        }
+        // В смешанном шаге ID другого инструмента не должен совпасть с уже сохранённым результатом.
         var calls = new ArrayDeque<AssistantMessage.ToolCall>();
         Set<String> ids = new HashSet<>();
         for (var call : assistant.getToolCalls()) {
@@ -213,9 +217,6 @@ public class AgentHarnessService {
             if (CREATE_SCHEDULE.equals(call.name())) {
                 calls.add(call);
             }
-        }
-        if (calls.isEmpty()) {
-            return prompt;
         }
         ToolCallingChatOptions options = (ToolCallingChatOptions) prompt.getOptions();
         List<ToolCallback> callbacks = options.getToolCallbacks().stream()
@@ -276,13 +277,17 @@ public class AgentHarnessService {
 
     private void saveToolResponses(Long sessionId, ToolResponseMessage toolResponseMessage, UUID requestId,
                                    Set<String> persistedResponses) {
+        var pendingResponses = toolResponseMessage.getResponses().stream()
+                .filter(response -> !persistedResponses.contains(response.id()))
+                .toList();
+        if (pendingResponses.isEmpty()) {
+            return;
+        }
         transactionOperations.executeWithoutResult(status -> {
             ChatSession session = sessionRepository.findById(sessionId)
                     .orElseThrow(() -> new IllegalArgumentException("Сессия не найдена: " + sessionId));
-            for (ToolResponseMessage.ToolResponse resp : toolResponseMessage.getResponses()) {
-                if (!persistedResponses.contains(resp.id())) {
-                    saveToolResponse(session, resp.id(), resp.responseData(), requestId);
-                }
+            for (var response : pendingResponses) {
+                saveToolResponse(session, response.id(), response.responseData(), requestId);
             }
         });
     }

@@ -1,5 +1,6 @@
 package com.digest.agent.scheduler;
 
+import com.digest.agent.domain.entity.ChatSession;
 import com.digest.agent.domain.entity.McpServer;
 import com.digest.agent.domain.entity.Schedule;
 import com.digest.agent.domain.entity.User;
@@ -94,6 +95,33 @@ class ScheduleServiceTests {
 
         assertEquals("0 0 9 * * *", created.getCronExpression());
         assertEquals(168, created.getPeriodHours());
+    }
+
+    @Test
+    void createScheduleSavesOwnedOriginSessionAndPeriodTogether() {
+        User user = user(1L, "Europe/Moscow");
+        ChatSession session = ChatSession.builder().id(42L).user(user).build();
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(chatSessionRepository.findByIdAndUserId(42L, 1L)).thenReturn(Optional.of(session));
+        when(scheduleRepository.save(any(Schedule.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Schedule created = service.createSchedule(1L, "Новости", "0 0 9 * * *", "Итоги", null, 6, 42L);
+
+        assertSame(session, created.getOriginSession());
+        assertEquals(6, created.getPeriodHours());
+        verify(scheduleRepository).save(same(created));
+    }
+
+    @Test
+    void createScheduleRejectsUnknownOrForeignOriginBeforeSaving() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user(1L, "Europe/Moscow")));
+        when(chatSessionRepository.findByIdAndUserId(42L, 1L)).thenReturn(Optional.empty());
+
+        assertThrows(InvalidScheduleRequestException.class, () ->
+                service.createSchedule(1L, "Новости", "0 0 9 * * *", "Итоги", null, null, 42L));
+
+        verify(chatSessionRepository).findByIdAndUserId(42L, 1L);
+        verifyNoInteractions(scheduleRepository);
     }
 
     @Test
