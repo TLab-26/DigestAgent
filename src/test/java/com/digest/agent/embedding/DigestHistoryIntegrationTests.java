@@ -77,6 +77,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
@@ -580,7 +581,7 @@ class DigestHistoryIntegrationTests {
     }
 
     @Test
-    void indexesScheduledDigestFromMcpAndAnswersWithDigestReferencesThroughHarness() throws Exception {
+    void indexesScheduledAndOneTimeDigestsFromMcpAndAnswersWithReferencesThroughHarness() throws Exception {
         User user = userService.getDefaultUser();
         try (var server = new MockMcpServer(0)) {
             var indexing = new CountDownLatch(2);
@@ -602,6 +603,7 @@ class DigestHistoryIntegrationTests {
                     .cronExpression("0 0 9 * * *").promptTemplate("На какую дату перенесли релиз Aurora?")
                     .mcpServers(Set.of(source)).nextRunAt(Instant.now().minusSeconds(60)).build());
 
+            String reason = "Причина переноса релиза Aurora: сбой сборки в CI.";
             when(chatModel.call(any(Prompt.class))).thenAnswer(call -> {
                 Prompt prompt = call.getArgument(0);
                 var toolResponse = prompt.getInstructions().stream().filter(ToolResponseMessage.class::isInstance)
@@ -617,19 +619,43 @@ class DigestHistoryIntegrationTests {
                 if (question.startsWith("Какова")) {
                     return toolCall("search_digest_history", "{\"query\":\"Перенос релиза Aurora\"}");
                 }
+                if (question.startsWith("Собери")) {
+                    return toolCall("create_one_time_digest", """
+                            {"title":"Причина переноса","prompt":"Почему перенесли релиз Aurora?",
+                             "mcpServerIds":[%d],"lastHours":72}
+                            """.formatted(source.getId()));
+                }
                 assertTrue(question.contains("DEMO-1: текущий статус Open"));
-                return answer("Релиз Aurora перенесли на 25 ноября.");
+                return answer(question.startsWith("Почему") ? reason : "Релиз Aurora перенесли на 25 ноября.");
             });
             schedulerRunner.run(schedule.getId());
-            digestService.save(user, null, "Причина переноса",
-                    "Причина переноса релиза Aurora: сбой сборки в CI.");
+            var before = scheduleRepository.findById(schedule.getId()).orElseThrow();
+            var session = chatService.createSession("Разовая сводка");
+            var oneTime = chatService.sendMessage(session.getId(),
+                    "Собери сводку о причинах переноса Aurora за последние три дня");
             assertTrue(indexing.await(10, TimeUnit.SECONDS));
             doReturn(true).when(worker).submit(anyLong(), anyLong());
 
+            var schedules = scheduleRepository.findByUserIdAndDeletedAtIsNullOrderByNextRunAtAscIdAsc(user.getId());
+            assertEquals(1, schedules.size());
+            assertEquals(before.getId(), schedules.getFirst().getId());
+            assertEquals(before.getNextRunAt(), schedules.getFirst().getNextRunAt());
+            assertEquals(before.getLastRunAt(), schedules.getFirst().getLastRunAt());
             var digests = digestRepository.findAll().stream().filter(d -> d.getUser().getId().equals(user.getId()))
                     .toList();
             assertEquals(2, digests.size());
             assertTrue(digests.stream().allMatch(digest -> digest.getIndexedContentHash() != null));
+            var saved = digests.stream().filter(d -> d.getSchedule() == null).findFirst().orElseThrow();
+            assertEquals(reason, saved.getContent());
+            assertEquals(reason + "\n\n[Открыть сводку](/digests/" + saved.getId() + ")", oneTime.getContent());
+            mvc.perform(get("/api/digests"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items[0].id").value(saved.getId().toString()))
+                    .andExpect(jsonPath("$.items[0].title").value("Причина переноса"))
+                    .andExpect(jsonPath("$.items[0].scheduleId").isEmpty());
+            mvc.perform(get("/api/digests/" + saved.getId()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content").value(reason));
 
             var historySession = chatService.createSession("История");
             var reply = chatService.sendMessage(historySession.getId(), "Какова история переноса релиза Aurora?");
