@@ -65,7 +65,7 @@ class SchedulerToolsTests {
                 .mcpServers(Set.of(server))
                 .build();
         when(scheduleService.createSchedule(1L, "Утренний дайджест", "0 0 9 * * *",
-                "Собери обновления по задачам без повторов", List.of(3L)))
+                "Собери обновления по задачам без повторов", List.of(3L), null))
                 .thenReturn(created);
 
         String response = tools.createSchedule(
@@ -73,21 +73,64 @@ class SchedulerToolsTests {
                 "0 0 9 * * *",
                 "Собери обновления по задачам без повторов",
                 List.of(3L),
+                null,
                 context(1L, "Europe/Samara")
         );
 
         assertTrue(response.contains("Расписание создано"));
         assertTrue(response.contains("id=12"));
+        assertTrue(response.contains("период: 24 ч (1 сут.)"));
         assertTrue(response.contains("2026-11-21 09:00"));
         assertTrue(response.contains("YouTrack (id=3)"));
     }
 
     @Test
+    void createSchedulePassesPeriodHoursAndFormatsDaysAndHours() {
+        Schedule weekly = Schedule.builder()
+                .id(13L)
+                .title("Еженедельный обзор")
+                .cronExpression("0 0 9 * * *")
+                .promptTemplate("Итоги недели")
+                .periodHours(168)
+                .isActive(true)
+                .nextRunAt(Instant.parse("2026-11-21T06:00:00Z"))
+                .build();
+        when(scheduleService.createSchedule(1L, "Еженедельный обзор", "0 0 9 * * *",
+                "Итоги недели", List.of(3L), 168)).thenReturn(weekly);
+
+        String response = tools.createSchedule(
+                "Еженедельный обзор",
+                "0 0 9 * * *",
+                "Итоги недели",
+                List.of(3L),
+                168,
+                context(1L, "Europe/Moscow")
+        );
+
+        assertTrue(response.contains("период: 168 ч (7 сут.)"));
+        verify(scheduleService).createSchedule(1L, "Еженедельный обзор", "0 0 9 * * *",
+                "Итоги недели", List.of(3L), 168);
+
+        Schedule shortPeriod = Schedule.builder()
+                .id(14L)
+                .title("Короткий обзор")
+                .cronExpression("0 0 */6 * * *")
+                .promptTemplate("За 6 часов")
+                .periodHours(6)
+                .isActive(true)
+                .build();
+        when(scheduleService.listActiveSchedules(1L)).thenReturn(List.of(shortPeriod));
+        String listResponse = tools.listActiveSchedules(context(1L, "Europe/Moscow"));
+        assertTrue(listResponse.contains("период: 6 ч"));
+        assertFalse(listResponse.contains("сут."));
+    }
+
+    @Test
     void createScheduleReturnsReadableErrorOnInvalidCron() {
-        when(scheduleService.createSchedule(1L, "Test", "0 9 * * *", "Prompt", null))
+        when(scheduleService.createSchedule(1L, "Test", "0 9 * * *", "Prompt", null, null))
                 .thenThrow(new InvalidScheduleCronException(null, "invalid cron expression"));
 
-        String response = tools.createSchedule("Test", "0 9 * * *", "Prompt", null, context(1L, "Europe/Moscow"));
+        String response = tools.createSchedule("Test", "0 9 * * *", "Prompt", null, null, context(1L, "Europe/Moscow"));
 
         assertTrue(response.contains("некорректное cron-выражение"));
         assertTrue(response.contains("0 0 9 * * *"));
@@ -125,18 +168,18 @@ class SchedulerToolsTests {
                 .isActive(false)
                 .nextRunAt(Instant.parse("2026-11-21T05:30:00Z"))
                 .build();
-        when(scheduleService.updateSchedule(1L, 7L, "Обновлённый дайджест", "0 30 8 * * *", "Новый промпт", false, null))
+        when(scheduleService.updateSchedule(1L, 7L, "Обновлённый дайджест", "0 30 8 * * *", "Новый промпт", false, null, 72))
                 .thenReturn(updated);
 
-        String ok = tools.updateSchedule(7L, "Обновлённый дайджест", "0 30 8 * * *", "Новый промпт", false, null,
+        String ok = tools.updateSchedule(7L, "Обновлённый дайджест", "0 30 8 * * *", "Новый промпт", false, null, 72,
                 context(1L, "Europe/Moscow"));
         assertTrue(ok.contains("Расписание обновлено"));
         assertTrue(ok.contains("на паузе"));
 
-        when(scheduleService.updateSchedule(1L, 99L, "X", null, null, null, null))
+        when(scheduleService.updateSchedule(1L, 99L, "X", null, null, null, null, null))
                 .thenThrow(new ScheduleNotFoundException(99L));
 
-        String notFound = tools.updateSchedule(99L, "X", null, null, null, null, context(1L, "Europe/Moscow"));
+        String notFound = tools.updateSchedule(99L, "X", null, null, null, null, null, context(1L, "Europe/Moscow"));
         assertTrue(notFound.contains("Не удалось обновить расписание"));
         assertTrue(notFound.contains("99"));
     }
@@ -216,18 +259,18 @@ class SchedulerToolsTests {
         assertThrows(IllegalStateException.class, () -> tools.listSchedules(emptyContext));
         assertThrows(IllegalStateException.class, () -> tools.getSchedule(1L, emptyContext));
         assertThrows(IllegalStateException.class, () -> tools.deleteSchedule(1L, emptyContext));
-        assertThrows(IllegalStateException.class, () -> tools.createSchedule("T", "0 0 9 * * *", "P", null, null));
+        assertThrows(IllegalStateException.class, () -> tools.createSchedule("T", "0 0 9 * * *", "P", null, null, null));
     }
 
     @Test
     void createScheduleReturnsReadableErrorOnInvalidTimezoneOrMcpServer() {
-        when(scheduleService.createSchedule(1L, "T1", "0 0 9 * * *", "P", null))
+        when(scheduleService.createSchedule(1L, "T1", "0 0 9 * * *", "P", null, null))
                 .thenThrow(new InvalidScheduleTimezoneException(null, "invalid timezone"));
-        when(scheduleService.createSchedule(1L, "T2", "0 0 9 * * *", "P", List.of(99L)))
+        when(scheduleService.createSchedule(1L, "T2", "0 0 9 * * *", "P", List.of(99L), null))
                 .thenThrow(new InvalidMcpServerException("MCP-серверы не найдены или не принадлежат пользователю: [99]"));
 
-        String tzError = tools.createSchedule("T1", "0 0 9 * * *", "P", null, context(1L, "Europe/Moscow"));
-        String mcpError = tools.createSchedule("T2", "0 0 9 * * *", "P", List.of(99L), context(1L, "Europe/Moscow"));
+        String tzError = tools.createSchedule("T1", "0 0 9 * * *", "P", null, null, context(1L, "Europe/Moscow"));
+        String mcpError = tools.createSchedule("T2", "0 0 9 * * *", "P", List.of(99L), null, context(1L, "Europe/Moscow"));
 
         assertTrue(tzError.contains("Не удалось создать расписание:"));
         assertTrue(tzError.contains("invalid timezone"));
@@ -237,13 +280,13 @@ class SchedulerToolsTests {
 
     @Test
     void updateScheduleReturnsReadableErrorOnInvalidCronAndInvalidSchedule() {
-        when(scheduleService.updateSchedule(1L, 7L, null, "bad cron", null, null, null))
+        when(scheduleService.updateSchedule(1L, 7L, null, "bad cron", null, null, null, null))
                 .thenThrow(new InvalidScheduleCronException(7L, "bad cron"));
-        when(scheduleService.updateSchedule(1L, 7L, "T", null, null, null, null))
+        when(scheduleService.updateSchedule(1L, 7L, "T", null, null, null, null, null))
                 .thenThrow(new InvalidScheduleException(7L, "broken state"));
 
-        String cronError = tools.updateSchedule(7L, null, "bad cron", null, null, null, context(1L, "Europe/Moscow"));
-        String invalidError = tools.updateSchedule(7L, "T", null, null, null, null, context(1L, "Europe/Moscow"));
+        String cronError = tools.updateSchedule(7L, null, "bad cron", null, null, null, null, context(1L, "Europe/Moscow"));
+        String invalidError = tools.updateSchedule(7L, "T", null, null, null, null, null, context(1L, "Europe/Moscow"));
 
         assertTrue(cronError.contains("некорректное cron-выражение 'bad cron'"));
         assertTrue(cronError.contains("0 0 9 * * *"));

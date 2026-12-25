@@ -115,20 +115,20 @@ class ScheduleLifecycleIntegrationTests {
         assertThat(jdbc.queryForObject("SELECT success FROM flyway_schema_history WHERE version = '7'", Boolean.class)).isTrue();
         assertState(legacyId, "paused");
         assertThat(schedules.findById(legacyId).orElseThrow().getDeletedAt()).isNull();
-        assertThat(tools.updateSchedule(legacyId, null, null, null, true, null, context)).contains("активно");
+        assertThat(tools.updateSchedule(legacyId, null, null, null, true, null, null, context)).contains("активно");
         assertThat(schedules.findById(legacyId).orElseThrow().getNextRunAt()).isAfter(Instant.now());
 
         Schedule paused = create(user, "Приостановленное");
         pausedId = paused.getId();
         jdbc.update("UPDATE schedules SET next_run_at = now() - interval '1 day', locked_until = now() + interval '5 minutes' WHERE id = ?", pausedId);
-        assertThat(tools.updateSchedule(pausedId, null, null, null, false, null, context))
+        assertThat(tools.updateSchedule(pausedId, null, null, null, false, null, null, context))
                 .contains("на паузе", "следующий запуск: не запланирован");
         assertState(pausedId, "paused");
         assertThat(schedules.findById(pausedId).orElseThrow().getLockedUntil()).isNull();
-        assertThat(tools.updateSchedule(pausedId, null, null, null, true, null, context)).contains("активно");
+        assertThat(tools.updateSchedule(pausedId, null, null, null, true, null, null, context)).contains("активно");
         assertState(pausedId, "active");
         assertThat(schedules.findById(pausedId).orElseThrow().getNextRunAt()).isAfter(Instant.now());
-        tools.updateSchedule(pausedId, null, null, null, false, null, context);
+        tools.updateSchedule(pausedId, null, null, null, false, null, null, context);
 
         Schedule active = create(user, "Удалённое активное");
         deletedActiveId = active.getId();
@@ -136,10 +136,10 @@ class ScheduleLifecycleIntegrationTests {
         assertThat(tools.deleteSchedule(deletedActiveId, context)).contains("Расписание удалено");
         Schedule toDelete = create(user, "Удалённое приостановленное");
         deletedPausedId = toDelete.getId();
-        tools.updateSchedule(deletedPausedId, null, null, null, false, null, context);
+        tools.updateSchedule(deletedPausedId, null, null, null, false, null, null, context);
         assertThat(tools.deleteSchedule(deletedPausedId, context)).contains("Расписание удалено");
-        assertThat(tools.updateSchedule(deletedActiveId, null, null, null, true, null, context)).contains("Не удалось обновить");
-        assertThat(tools.updateSchedule(deletedPausedId, null, null, null, true, null, context)).contains("Не удалось обновить");
+        assertThat(tools.updateSchedule(deletedActiveId, null, null, null, true, null, null, context)).contains("Не удалось обновить");
+        assertThat(tools.updateSchedule(deletedPausedId, null, null, null, true, null, null, context)).contains("Не удалось обновить");
         assertStoredStates();
         assertNoRuns();
         assertDigest();

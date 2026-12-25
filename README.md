@@ -1,5 +1,7 @@
 # DigestAgent
 
+[Запуск через Docker Compose](docs/guides/launch.md)
+
 [Локальный запуск веб-интерфейса](docs/design/frontend.md#локальный-запуск)
 
 [Документация](docs/README.md)
