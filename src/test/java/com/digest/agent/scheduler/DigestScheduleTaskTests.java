@@ -27,7 +27,10 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 
 class DigestScheduleTaskTests {
@@ -45,7 +48,97 @@ class DigestScheduleTaskTests {
     }
 
     private McpServer server(Long id, User owner, String name, String url, McpStatus status) {
-        return McpServer.builder().id(id).user(owner).name(name).url(url).status(status).build();
+        return server(id, owner, name, url, null, status);
+    }
+
+    private McpServer server(Long id, User owner, String name, String url, String apiKey, McpStatus status) {
+        return McpServer.builder().id(id).user(owner).name(name).url(url).apiKey(apiKey).status(status).build();
+    }
+
+    @Test
+    void passesStoredApiKeyToMcpSourceClient() {
+        User owner = user(1L, "Europe/Moscow");
+        McpServer protectedServer = server(10L, owner, "Protected",
+                "https://mcp.example.com/mcp", "mcp_secret_token", McpStatus.ACTIVE);
+        Schedule schedule = Schedule.builder()
+                .id(5L)
+                .user(owner)
+                .title("Daily")
+                .cronExpression("0 0 9 * * *")
+                .promptTemplate("Prompt")
+                .mcpServers(Set.of(protectedServer))
+                .build();
+        CallToolResult result = CallToolResult.builder()
+                .content(List.of(new TextContent("Update 1")))
+                .build();
+        when(client.callTool(eq(URI.create("https://mcp.example.com/mcp")), eq("mcp_secret_token"), eq("list_updates"), anyMap()))
+                .thenReturn(result);
+        when(harness.generateDigest(any(DigestGenerationRequest.class))).thenReturn("Digest body");
+
+        task.execute(schedule);
+
+        ArgumentCaptor<DigestGenerationRequest> captor = ArgumentCaptor.forClass(DigestGenerationRequest.class);
+        verify(harness).generateDigest(captor.capture());
+        assertTrue(captor.getValue().sourceData().contains("Update 1"));
+        assertFalse(captor.getValue().sourceData().contains("mcp_secret_token"));
+        verify(client).callTool(eq(URI.create("https://mcp.example.com/mcp")), eq("mcp_secret_token"), eq("list_updates"), anyMap());
+        verify(digestService).save(owner, schedule, "Daily", "Digest body");
+    }
+
+    @Test
+    void supportsSourcesWithoutApiKey() {
+        User owner = user(1L, "Europe/Moscow");
+        McpServer publicServer = server(11L, owner, "Public",
+                "https://public.example.com/mcp", null, McpStatus.ACTIVE);
+        Schedule schedule = Schedule.builder()
+                .id(6L)
+                .user(owner)
+                .title("Public Digest")
+                .cronExpression("0 0 9 * * *")
+                .promptTemplate("Prompt")
+                .mcpServers(Set.of(publicServer))
+                .build();
+        CallToolResult result = CallToolResult.builder()
+                .content(List.of(new TextContent("Public update")))
+                .build();
+        when(client.callTool(eq(URI.create("https://public.example.com/mcp")), isNull(), eq("list_updates"), anyMap()))
+                .thenReturn(result);
+        when(harness.generateDigest(any(DigestGenerationRequest.class))).thenReturn("Public digest body");
+
+        task.execute(schedule);
+
+        verify(client).callTool(eq(URI.create("https://public.example.com/mcp")), isNull(), eq("list_updates"), anyMap());
+        verify(digestService).save(owner, schedule, "Public Digest", "Public digest body");
+    }
+
+    @Test
+    void marksSourceUnavailableWhenAuthenticatedCallFails() {
+        User owner = user(1L, "Europe/Moscow");
+        McpServer failing = server(10L, owner, "Protected",
+                "https://protected.example.com/mcp", "mcp_secret_token", McpStatus.ACTIVE);
+        McpServer working = server(11L, owner, "Working",
+                "https://working.example.com/mcp", null, McpStatus.ACTIVE);
+        Schedule schedule = Schedule.builder()
+                .id(7L)
+                .user(owner)
+                .title("Mixed")
+                .cronExpression("0 0 9 * * *")
+                .promptTemplate("Prompt")
+                .mcpServers(Set.of(failing, working))
+                .build();
+        when(client.callTool(eq(URI.create("https://protected.example.com/mcp")), eq("mcp_secret_token"), eq("list_updates"), anyMap()))
+                .thenThrow(new RuntimeException("401 Unauthorized"));
+        when(client.callTool(eq(URI.create("https://working.example.com/mcp")), isNull(), eq("list_updates"), anyMap()))
+                .thenReturn(CallToolResult.builder().content(List.of(new TextContent("Working update"))).build());
+        when(harness.generateDigest(any(DigestGenerationRequest.class))).thenReturn("Partial digest");
+
+        task.execute(schedule);
+
+        ArgumentCaptor<String> content = ArgumentCaptor.forClass(String.class);
+        verify(digestService).save(eq(owner), eq(schedule), eq("Mixed"), content.capture());
+        assertTrue(content.getValue().contains("Partial digest"));
+        assertTrue(content.getValue().contains("Не удалось опросить источники: Protected"));
+        assertFalse(content.getValue().contains("mcp_secret_token"));
     }
 
     @Test
@@ -67,9 +160,9 @@ class DigestScheduleTaskTests {
                 "from", fixedNow.minus(Duration.ofDays(7)).toString(),
                 "to", fixedNow.toString()
         );
-        when(client.callTool(eq(URI.create(jira.getUrl())), eq("list_updates"), eq(expectedArgs)))
+        when(client.callTool(eq(URI.create(jira.getUrl())), isNull(), eq("list_updates"), eq(expectedArgs)))
                 .thenReturn(new CallToolResult(List.of(new TextContent("jira-week")), false, null, null));
-        when(client.callTool(eq(URI.create(news.getUrl())), eq("list_updates"), eq(expectedArgs)))
+        when(client.callTool(eq(URI.create(news.getUrl())), isNull(), eq("list_updates"), eq(expectedArgs)))
                 .thenReturn(new CallToolResult(List.of(new TextContent("news-week")), false, null, null));
         when(harness.generateDigest(any(DigestGenerationRequest.class))).thenReturn("Готовая сводка");
 
@@ -111,7 +204,7 @@ class DigestScheduleTaskTests {
                 "from", fixedNow.minus(Duration.ofHours(24)).toString(),
                 "to", fixedNow.toString()
         );
-        when(client.callTool(eq(URI.create(jira.getUrl())), eq("list_updates"), eq(expectedArgs)))
+        when(client.callTool(eq(URI.create(jira.getUrl())), isNull(), eq("list_updates"), eq(expectedArgs)))
                 .thenReturn(new CallToolResult(List.of(new TextContent("jira-day")), false, null, null));
         when(harness.generateDigest(any(DigestGenerationRequest.class))).thenReturn("Дневная сводка");
 
@@ -142,9 +235,9 @@ class DigestScheduleTaskTests {
                 .mcpServers(Set.of(active, errored, foreign, failing))
                 .build();
 
-        when(client.callTool(eq(URI.create(active.getUrl())), eq("list_updates"), any()))
+        when(client.callTool(eq(URI.create(active.getUrl())), isNull(), eq("list_updates"), any()))
                 .thenReturn(new CallToolResult(List.of(new TextContent("jira-ok")), false, null, null));
-        when(client.callTool(eq(URI.create(failing.getUrl())), eq("list_updates"), any()))
+        when(client.callTool(eq(URI.create(failing.getUrl())), isNull(), eq("list_updates"), any()))
                 .thenThrow(new RuntimeException("boom"));
         when(harness.generateDigest(any(DigestGenerationRequest.class))).thenReturn("Частичный дайджест");
 
@@ -153,8 +246,8 @@ class DigestScheduleTaskTests {
         ArgumentCaptor<DigestGenerationRequest> captor = ArgumentCaptor.forClass(DigestGenerationRequest.class);
         verify(harness).generateDigest(captor.capture());
         assertEquals(List.of("Jira (id=1)", "News (id=4)"), captor.getValue().activeSourceNames());
-        verify(client, never()).callTool(eq(URI.create(errored.getUrl())), anyString(), any());
-        verify(client, never()).callTool(eq(URI.create(foreign.getUrl())), anyString(), any());
+        verify(client, never()).callTool(eq(URI.create(errored.getUrl())), any(), anyString(), any());
+        verify(client, never()).callTool(eq(URI.create(foreign.getUrl())), any(), anyString(), any());
 
         verify(digestService).save(owner, schedule, "Частичная",
                 "Частичный дайджест\n\nНе удалось опросить источники: Mail, Foreign, News");
@@ -173,7 +266,7 @@ class DigestScheduleTaskTests {
                 .mcpServers(Set.of(active))
                 .build();
 
-        when(client.callTool(eq(URI.create(active.getUrl())), eq("list_updates"), any()))
+        when(client.callTool(eq(URI.create(active.getUrl())), isNull(), eq("list_updates"), any()))
                 .thenReturn(new CallToolResult(List.of(new TextContent("error")), true, null, null));
 
         assertThrows(IllegalStateException.class, () -> task.execute(schedule));
@@ -223,9 +316,9 @@ class DigestScheduleTaskTests {
                 .mcpServers(Set.of(jira, gitlab))
                 .build();
 
-        when(client.callTool(eq(URI.create(jira.getUrl())), eq("list_updates"), any()))
+        when(client.callTool(eq(URI.create(jira.getUrl())), isNull(), eq("list_updates"), any()))
                 .thenReturn(new CallToolResult(List.of(new TextContent("jira-ok")), false, null, null));
-        when(client.callTool(eq(URI.create(gitlab.getUrl())), eq("list_updates"), any()))
+        when(client.callTool(eq(URI.create(gitlab.getUrl())), isNull(), eq("list_updates"), any()))
                 .thenThrow(new RuntimeException("temporary failure"))
                 .thenReturn(new CallToolResult(List.of(new TextContent("gitlab-recovered")), false, null, null));
 
@@ -257,9 +350,9 @@ class DigestScheduleTaskTests {
                 .mcpServers(Set.of(jira, gitlab))
                 .build();
 
-        when(client.callTool(eq(URI.create(jira.getUrl())), eq("list_updates"), any()))
+        when(client.callTool(eq(URI.create(jira.getUrl())), isNull(), eq("list_updates"), any()))
                 .thenReturn(new CallToolResult(List.of(new TextContent("jira-ok")), false, null, null));
-        when(client.callTool(eq(URI.create(gitlab.getUrl())), eq("list_updates"), any()))
+        when(client.callTool(eq(URI.create(gitlab.getUrl())), isNull(), eq("list_updates"), any()))
                 .thenThrow(new RuntimeException("temporary failure"))
                 .thenReturn(new CallToolResult(List.of(new TextContent("gitlab-partial")), false, null, null));
 
@@ -292,13 +385,13 @@ class DigestScheduleTaskTests {
                 .mcpServers(Set.of(inactiveGitlab, activeGitlab))
                 .build();
 
-        when(client.callTool(eq(URI.create(activeGitlab.getUrl())), eq("list_updates"), any()))
+        when(client.callTool(eq(URI.create(activeGitlab.getUrl())), isNull(), eq("list_updates"), any()))
                 .thenReturn(new CallToolResult(List.of(new TextContent("gitlab-ok")), false, null, null));
         when(harness.generateDigest(any(DigestGenerationRequest.class))).thenReturn("Готовая сводка");
 
         task.execute(schedule);
 
-        verify(client, never()).callTool(eq(URI.create(inactiveGitlab.getUrl())), anyString(), any());
+        verify(client, never()).callTool(eq(URI.create(inactiveGitlab.getUrl())), any(), anyString(), any());
         verify(digestService).save(owner, schedule, "С дубликатом",
                 "Готовая сводка\n\nНе удалось опросить источники: GitLab");
     }

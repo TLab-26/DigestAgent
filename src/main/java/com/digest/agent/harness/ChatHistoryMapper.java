@@ -10,7 +10,9 @@ import org.springframework.ai.chat.messages.ToolResponseMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -28,6 +30,8 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class ChatHistoryMapper {
 
+    private static final String REDACTED = "[REDACTED]";
+
     private final JsonMapper jsonMapper;
 
     public String serializeToolCalls(List<AssistantMessage.ToolCall> toolCalls) {
@@ -35,10 +39,34 @@ public class ChatHistoryMapper {
             return null;
         }
         try {
-            return jsonMapper.writeValueAsString(toolCalls);
+            List<AssistantMessage.ToolCall> sanitized = toolCalls.stream()
+                    .map(this::sanitizeToolCall)
+                    .toList();
+            return jsonMapper.writeValueAsString(sanitized);
         } catch (JacksonException e) {
             throw new IllegalStateException("Не удалось сериализовать tool_calls в JSON", e);
         }
+    }
+
+    private AssistantMessage.ToolCall sanitizeToolCall(AssistantMessage.ToolCall call) {
+        if (!"register_mcp_server".equals(call.name()) || !hasText(call.arguments())) {
+            return call;
+        }
+        JsonNode root;
+        try {
+            root = jsonMapper.readTree(call.arguments());
+        } catch (JacksonException ignored) {
+            return call;
+        }
+        if (!(root instanceof ObjectNode obj) || !obj.has("apiKey")) {
+            return call;
+        }
+        JsonNode keyNode = obj.get("apiKey");
+        if (keyNode == null || keyNode.isNull() || (keyNode.isString() && keyNode.asString().isBlank())) {
+            return call;
+        }
+        obj.put("apiKey", REDACTED);
+        return new AssistantMessage.ToolCall(call.id(), call.type(), call.name(), jsonMapper.writeValueAsString(obj));
     }
 
     public List<AssistantMessage.ToolCall> deserializeToolCalls(String json) {

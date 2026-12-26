@@ -70,12 +70,31 @@ class DigestAgentToolsTests {
                 .url("https://yt.local/mcp")
                 .status(McpStatus.ACTIVE)
                 .build();
-        when(mcpRegistrationService.register(1L, "YouTrack", "https://yt.local/mcp")).thenReturn(server);
+        when(mcpRegistrationService.register(1L, "YouTrack", "https://yt.local/mcp", null)).thenReturn(server);
 
-        String result = tools.registerMcpServer("YouTrack", "https://yt.local/mcp", context(1L));
+        String result = tools.registerMcpServer("YouTrack", "https://yt.local/mcp", null, context(1L));
 
         assertEquals("Источник YouTrack [id=15], статус: ACTIVE.", result);
-        verify(mcpRegistrationService).register(1L, "YouTrack", "https://yt.local/mcp");
+        verify(mcpRegistrationService).register(1L, "YouTrack", "https://yt.local/mcp", null);
+    }
+
+    @Test
+    void registerMcpServerPassesOptionalApiKeyWithoutEchoingIt() {
+        McpServer server = McpServer.builder()
+                .id(16L)
+                .name("Demo")
+                .url("https://demo.local/mcp")
+                .apiKey("secret-tok")
+                .status(McpStatus.ACTIVE)
+                .build();
+        when(mcpRegistrationService.register(1L, "Demo", "https://demo.local/mcp", "Bearer secret-tok"))
+                .thenReturn(server);
+
+        String result = tools.registerMcpServer("Demo", "https://demo.local/mcp", "Bearer secret-tok", context(1L));
+
+        assertEquals("Источник Demo [id=16], статус: ACTIVE.", result);
+        assertFalse(result.contains("secret-tok"));
+        verify(mcpRegistrationService).register(1L, "Demo", "https://demo.local/mcp", "Bearer secret-tok");
     }
 
     @Test
@@ -94,6 +113,7 @@ class DigestAgentToolsTests {
                 .id(10L)
                 .name("YouTrack")
                 .url("https://yt.local/mcp")
+                .apiKey("secret-key")
                 .status(McpStatus.ACTIVE)
                 .build();
         McpServer second = McpServer.builder()
@@ -109,6 +129,7 @@ class DigestAgentToolsTests {
         assertTrue(result.startsWith("Подключённые MCP-серверы:\n"));
         assertTrue(result.contains("- [id=10] YouTrack (https://yt.local/mcp) — статус: ACTIVE"));
         assertTrue(result.contains("- [id=12] GitLab (https://gitlab.local/mcp) — статус: ERROR"));
+        assertFalse(result.contains("secret-key"));
         assertTrue(result.indexOf("id=10") < result.indexOf("id=12"));
     }
 
@@ -164,9 +185,9 @@ class DigestAgentToolsTests {
         ToolContext emptyContext = new ToolContext(Map.of());
         ToolContext invalidTypeContext = context("not-a-number");
 
-        assertThrows(IllegalStateException.class, () -> tools.registerMcpServer("YouTrack", "https://yt.local/mcp", null));
-        assertThrows(IllegalStateException.class, () -> tools.registerMcpServer("YouTrack", "https://yt.local/mcp", emptyContext));
-        assertThrows(IllegalStateException.class, () -> tools.registerMcpServer("YouTrack", "https://yt.local/mcp", invalidTypeContext));
+        assertThrows(IllegalStateException.class, () -> tools.registerMcpServer("YouTrack", "https://yt.local/mcp", null, null));
+        assertThrows(IllegalStateException.class, () -> tools.registerMcpServer("YouTrack", "https://yt.local/mcp", null, emptyContext));
+        assertThrows(IllegalStateException.class, () -> tools.registerMcpServer("YouTrack", "https://yt.local/mcp", null, invalidTypeContext));
 
         assertThrows(IllegalStateException.class, () -> tools.listMcpServers(null));
         assertThrows(IllegalStateException.class, () -> tools.listMcpServers(emptyContext));

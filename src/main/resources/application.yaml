@@ -35,6 +35,7 @@ spring:
       chat:
         options:
           model: ${OPENAI_MODEL:nvidia/nemotron-3.5-lightning:free}
+          max-tokens: ${OPENAI_MAX_TOKENS:2048}
     vectorstore:
       pgvector:
         initialize-schema: false
@@ -55,6 +56,8 @@ agent:
 
 digest:
   embedding:
+    base-url: ${EMBEDDING_BASE_URL:https://openrouter.ai/api/v1}
+    api-key: ${EMBEDDING_API_KEY:demo_key}
     # Индекс и токенизатор совместимы только с этой моделью.
     model: ${EMBEDDING_MODEL:nvidia/nemotron-3.5-embed-1b}
     poll-delay-ms: ${EMBEDDING_POLL_DELAY_MS:60000}

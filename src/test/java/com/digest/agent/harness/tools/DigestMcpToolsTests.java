@@ -19,7 +19,10 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 
 class DigestMcpToolsTests {
@@ -29,10 +32,15 @@ class DigestMcpToolsTests {
     private final ZoneId samara = ZoneId.of("Europe/Samara");
 
     private McpServer server(Long id, String name, String url) {
+        return server(id, name, url, null);
+    }
+
+    private McpServer server(Long id, String name, String url, String apiKey) {
         return McpServer.builder()
                 .id(id)
                 .name(name)
                 .url(url)
+                .apiKey(apiKey)
                 .status(McpStatus.ACTIVE)
                 .build();
     }
@@ -41,10 +49,10 @@ class DigestMcpToolsTests {
     void listUpdatesQueriesAllActiveServersWhenSourceOmitted() {
         McpServer jira = server(1L, "Jira", "http://127.0.0.1:8091/mcp/jira");
         McpServer news = server(2L, "News", "http://127.0.0.1:8091/mcp/news");
-        when(client.callTool(eq(URI.create(jira.getUrl())), eq("list_updates"),
+        when(client.callTool(eq(URI.create(jira.getUrl())), isNull(), eq("list_updates"),
                 eq(Map.of("from", "2026-12-01T00:00:00Z", "to", "2026-12-08T00:00:00Z"))))
                 .thenReturn(new CallToolResult(List.of(new TextContent("jira-update")), false, null, null));
-        when(client.callTool(eq(URI.create(news.getUrl())), eq("list_updates"),
+        when(client.callTool(eq(URI.create(news.getUrl())), isNull(), eq("list_updates"),
                 eq(Map.of("from", "2026-12-01T00:00:00Z", "to", "2026-12-08T00:00:00Z"))))
                 .thenReturn(new CallToolResult(List.of(new TextContent("news-update")), false, null, null));
 
@@ -64,7 +72,7 @@ class DigestMcpToolsTests {
     void listUpdatesFiltersBySourceNameCaseInsensitiveOrNumericSourceId() {
         McpServer jira = server(10L, "Jira", "http://127.0.0.1:8091/mcp/jira");
         McpServer news = server(20L, "News", "http://127.0.0.1:8091/mcp/news");
-        when(client.callTool(eq(URI.create(news.getUrl())), eq("list_updates"), any()))
+        when(client.callTool(eq(URI.create(news.getUrl())), isNull(), eq("list_updates"), any()))
                 .thenReturn(new CallToolResult(List.of(new TextContent("news-only")), false, null, null));
 
         DigestMcpTools tools = new DigestMcpTools(List.of(jira, news), client, json, samara);
@@ -77,16 +85,16 @@ class DigestMcpToolsTests {
         assertEquals(1, byId.path("updates").size());
         assertEquals(20L, byId.path("updates").get(0).path("sourceId").asLong());
 
-        verify(client, never()).callTool(eq(URI.create(jira.getUrl())), anyString(), any());
+        verify(client, never()).callTool(eq(URI.create(jira.getUrl())), any(), anyString(), any());
     }
 
     @Test
     void listUpdatesDistinguishesNumericNameFromMatchingId() {
         McpServer jira = server(2L, "Jira", "http://127.0.0.1:8091/mcp/jira");
         McpServer numericName = server(5L, "2", "http://127.0.0.1:8091/mcp/numeric");
-        when(client.callTool(eq(URI.create(jira.getUrl())), eq("list_updates"), any()))
+        when(client.callTool(eq(URI.create(jira.getUrl())), isNull(), eq("list_updates"), any()))
                 .thenReturn(new CallToolResult(List.of(new TextContent("jira-data")), false, null, null));
-        when(client.callTool(eq(URI.create(numericName.getUrl())), eq("list_updates"), any()))
+        when(client.callTool(eq(URI.create(numericName.getUrl())), isNull(), eq("list_updates"), any()))
                 .thenReturn(new CallToolResult(List.of(new TextContent("numeric-data")), false, null, null));
 
         DigestMcpTools tools = new DigestMcpTools(List.of(jira, numericName), client, json, samara);
@@ -106,7 +114,7 @@ class DigestMcpToolsTests {
     void listUpdatesRejectsAmbiguousDuplicateNamesAndConflictingParameters() {
         McpServer gitlabA = server(1L, "GitLab", "http://127.0.0.1:8091/mcp/gitlab-a");
         McpServer gitlabB = server(2L, "GitLab", "http://127.0.0.1:8091/mcp/gitlab-b");
-        when(client.callTool(eq(URI.create(gitlabB.getUrl())), eq("list_updates"), any()))
+        when(client.callTool(eq(URI.create(gitlabB.getUrl())), isNull(), eq("list_updates"), any()))
                 .thenReturn(new CallToolResult(List.of(new TextContent("gitlab-b")), false, null, null));
 
         DigestMcpTools tools = new DigestMcpTools(List.of(gitlabA, gitlabB), client, json, samara);
@@ -125,7 +133,7 @@ class DigestMcpToolsTests {
         JsonNode exact = json.readTree(tools.listUpdates("2026-12-01T00:00:00Z", "2026-12-02T00:00:00Z", 2L, "GitLab"));
         assertEquals(1, exact.path("updates").size());
         assertEquals(2L, exact.path("updates").get(0).path("sourceId").asLong());
-        verify(client, never()).callTool(eq(URI.create(gitlabA.getUrl())), anyString(), any());
+        verify(client, never()).callTool(eq(URI.create(gitlabA.getUrl())), any(), anyString(), any());
     }
 
     @Test
@@ -143,7 +151,7 @@ class DigestMcpToolsTests {
     void listUpdatesWorksThroughSpringAiToolCallbackWithOptionalParameters() {
         McpServer jira = server(2L, "Jira", "http://127.0.0.1:8091/mcp/jira");
         McpServer news = server(5L, "News", "http://127.0.0.1:8091/mcp/news");
-        when(client.callTool(any(URI.class), eq("list_updates"), any()))
+        when(client.callTool(any(URI.class), isNull(), eq("list_updates"), any()))
                 .thenReturn(new CallToolResult(List.of(new TextContent("ok")), false, null, null));
 
         DigestMcpTools tools = new DigestMcpTools(List.of(jira, news), client, json, samara);
@@ -171,9 +179,9 @@ class DigestMcpToolsTests {
     void coversPeriodTracksMergedIntervalsPerServerInstance() {
         McpServer gitlabA = server(1L, "GitLab", "http://127.0.0.1:8091/mcp/gitlab-a");
         McpServer gitlabB = server(2L, "GitLab", "http://127.0.0.1:8091/mcp/gitlab-b");
-        when(client.callTool(eq(URI.create(gitlabA.getUrl())), eq("list_updates"), any()))
+        when(client.callTool(eq(URI.create(gitlabA.getUrl())), isNull(), eq("list_updates"), any()))
                 .thenReturn(new CallToolResult(List.of(new TextContent("ok")), false, null, null));
-        when(client.callTool(eq(URI.create(gitlabB.getUrl())), eq("list_updates"), any()))
+        when(client.callTool(eq(URI.create(gitlabB.getUrl())), isNull(), eq("list_updates"), any()))
                 .thenReturn(new CallToolResult(List.of(new TextContent("err")), true, null, null));
 
         DigestMcpTools tools = new DigestMcpTools(List.of(gitlabA, gitlabB), client, json, samara);
@@ -199,7 +207,7 @@ class DigestMcpToolsTests {
     @Test
     void listUpdatesNormalizesOffsetDateTimeLocalDateTimeAndLocalDate() {
         McpServer jira = server(1L, "Jira", "http://127.0.0.1:8091/mcp/jira");
-        when(client.callTool(eq(URI.create(jira.getUrl())), eq("list_updates"), any()))
+        when(client.callTool(eq(URI.create(jira.getUrl())), isNull(), eq("list_updates"), any()))
                 .thenReturn(new CallToolResult(List.of(new TextContent("ok")), false, null, null));
 
         DigestMcpTools tools = new DigestMcpTools(List.of(jira), client, json, samara);
@@ -215,6 +223,21 @@ class DigestMcpToolsTests {
         JsonNode localDateResult = json.readTree(tools.listUpdates("2026-12-01", "2026-12-02", null, null));
         assertEquals("2026-11-30T20:00:00Z", localDateResult.path("from").asString());
         assertEquals("2026-12-02T19:59:59.999999999Z", localDateResult.path("to").asString());
+    }
+
+    @Test
+    void listUpdatesPassesBearerTokenWithoutLeakingItInResponse() {
+        McpServer protectedServer = server(7L, "Protected", "http://127.0.0.1:8091/mcp/protected", "secret-token");
+        when(client.callTool(eq(URI.create(protectedServer.getUrl())), eq("secret-token"), eq("list_updates"), any()))
+                .thenReturn(new CallToolResult(List.of(new TextContent("protected-update")), false, null, null));
+
+        DigestMcpTools tools = new DigestMcpTools(List.of(protectedServer), client, json, samara);
+        String raw = tools.listUpdates("2026-12-01T00:00:00Z", "2026-12-02T00:00:00Z", 7L, null);
+        assertFalse(raw.contains("secret-token"));
+        JsonNode result = json.readTree(raw);
+        assertEquals(1, result.path("updates").size());
+        assertEquals("Protected", result.path("updates").get(0).path("source").asString());
+        verify(client).callTool(eq(URI.create(protectedServer.getUrl())), eq("secret-token"), eq("list_updates"), any());
     }
 
     @Test
@@ -246,11 +269,11 @@ class DigestMcpToolsTests {
         McpServer news = server(2L, "News", "http://127.0.0.1:8091/mcp/news");
         McpServer mail = server(3L, "Mail", "http://127.0.0.1:8091/mcp/mail");
 
-        when(client.callTool(eq(URI.create(jira.getUrl())), eq("list_updates"), any()))
+        when(client.callTool(eq(URI.create(jira.getUrl())), isNull(), eq("list_updates"), any()))
                 .thenReturn(new CallToolResult(List.of(new TextContent("ok")), false, null, null));
-        when(client.callTool(eq(URI.create(news.getUrl())), eq("list_updates"), any()))
+        when(client.callTool(eq(URI.create(news.getUrl())), isNull(), eq("list_updates"), any()))
                 .thenReturn(new CallToolResult(List.of(new TextContent("bad")), true, null, null));
-        when(client.callTool(eq(URI.create(mail.getUrl())), eq("list_updates"), any()))
+        when(client.callTool(eq(URI.create(mail.getUrl())), isNull(), eq("list_updates"), any()))
                 .thenThrow(new RuntimeException("timeout"));
 
         DigestMcpTools tools = new DigestMcpTools(List.of(jira, news, mail), client, json, samara);

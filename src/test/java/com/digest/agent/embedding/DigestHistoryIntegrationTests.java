@@ -84,7 +84,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "console.chat.enabled=false",
         "digest.embedding.poll-delay-ms=3600000",
         "digest.scheduler.poll-delay-ms=3600000",
-        "spring.ai.openai.api-key=test-key"
+        "spring.ai.openai.api-key=test-key",
+        "digest.embedding.api-key=test-key"
 })
 @AutoConfigureMockMvc
 @Testcontainers
@@ -159,11 +160,12 @@ class DigestHistoryIntegrationTests {
     @Test
     @EnabledIfEnvironmentVariable(named = "INDEX_BENCH_THREADS", matches = "1|2|4")
     void measureLiveIndexing() throws Exception {
-        String apiKey = System.getenv("OPENAI_API_KEY");
-        assertNotNull(apiKey, "OPENAI_API_KEY должен быть задан для живого замера");
-        assertFalse(apiKey.isBlank(), "OPENAI_API_KEY не должен быть пустым");
+        String apiKey = System.getenv("EMBEDDING_API_KEY");
+        assertNotNull(apiKey, "EMBEDDING_API_KEY должен быть задан для живого замера");
+        assertFalse(apiKey.isBlank(), "EMBEDDING_API_KEY не должен быть пустым");
+        String baseUrl = System.getenv().getOrDefault("EMBEDDING_BASE_URL", "https://openrouter.ai/api/v1");
         int threads = Integer.parseInt(System.getenv("INDEX_BENCH_THREADS"));
-        var client = new OpenRouterEmbeddingClient(mapper, providerState, "https://openrouter.ai/api/v1",
+        var client = new OpenRouterEmbeddingClient(mapper, providerState, baseUrl,
                 apiKey, BENCH_MODEL);
         long elapsed = measureIndexing(client, threads);
         System.out.printf("Index benchmark threads=%d elapsedMs=%d indexed=8%n", threads, elapsed);

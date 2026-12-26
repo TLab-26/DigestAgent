@@ -41,12 +41,14 @@ public class DigestAgentTools {
     private final DigestHistoryService digestHistoryService;
 
     @Tool(name = "register_mcp_server",
-            description = "Подключает MCP-источник по явно указанному пользователем URL. Вызывай только по просьбе подключить этот источник.")
+            description = "Подключает MCP-источник по явно указанному пользователем URL (при необходимости с Bearer-токеном доступа) "
+                    + "или обновляет токен уже подключённого источника. Вызывай только по просьбе подключить или обновить этот источник.")
     public String registerMcpServer(
             @ToolParam(description = "Краткое название источника") String name,
             @ToolParam(description = "Полный HTTP(S) URL MCP-эндпоинта, указанный пользователем") String url,
+            @ToolParam(required = false, description = "Опциональный Bearer-токен доступа (сам токен или значение заголовка Authorization с префиксом 'Bearer ')") String apiKey,
             ToolContext toolContext) {
-        var server = mcpRegistrationService.register(requireUserId(toolContext), name, url);
+        var server = mcpRegistrationService.register(requireUserId(toolContext), name, url, apiKey);
         return "Источник %s [id=%d], статус: %s.".formatted(server.getName(), server.getId(), server.getStatus());
     }
 

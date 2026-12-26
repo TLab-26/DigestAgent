@@ -8,6 +8,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.dao.DataAccessResourceFailureException;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -39,6 +40,7 @@ class OpenRouterEmbeddingClientTests {
     private final EmbeddingProviderState state = mock(EmbeddingProviderState.class);
     private final Queue<Reply> replies = new ConcurrentLinkedQueue<>();
     private final Queue<String> bodies = new ConcurrentLinkedQueue<>();
+    private final Queue<String> authHeaders = new ConcurrentLinkedQueue<>();
     private HttpServer server;
     private OpenRouterEmbeddingClient client;
 
@@ -46,6 +48,7 @@ class OpenRouterEmbeddingClientTests {
     void setUp() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/api/v1/embeddings", exchange -> {
+            authHeaders.add(exchange.getRequestHeaders().getFirst("Authorization"));
             bodies.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             Reply reply = replies.remove();
             if (reply.retryAfter() != null) {
@@ -275,6 +278,40 @@ class OpenRouterEmbeddingClientTests {
                     () -> client.embed(input)).getCode());
         }
         assertEquals(invalid.size(), bodies.size());
+    }
+
+    @Test
+    void bindsDedicatedEmbeddingPropertiesWithoutFallingBackToOpenAiProperties() {
+        String embeddingUrl = "http://127.0.0.1:" + server.getAddress().getPort() + "/api/v1";
+        var runner = new ApplicationContextRunner()
+                .withBean(JsonMapper.class, () -> jsonMapper)
+                .withBean(EmbeddingProviderState.class, () -> state)
+                .withBean(OpenRouterEmbeddingClient.class);
+
+        replies.add(new Reply(200, response(REQUEST_MODEL, item(0, 1, 0)), null));
+        runner.withPropertyValues(
+                "spring.ai.openai.base-url=http://127.0.0.1:1/unused",
+                "spring.ai.openai.api-key=chat-key",
+                "digest.embedding.base-url=" + embeddingUrl,
+                "digest.embedding.api-key=embedding-key",
+                "digest.embedding.model=" + REQUEST_MODEL
+        ).run(context -> {
+            var bean = context.getBean(OpenRouterEmbeddingClient.class);
+            assertEquals(1f, bean.embed(List.of("query: тест")).getFirst()[0]);
+            assertEquals("Bearer embedding-key", authHeaders.remove());
+        });
+
+        runner.withPropertyValues(
+                "spring.ai.openai.base-url=" + embeddingUrl,
+                "spring.ai.openai.api-key=chat-key",
+                "digest.embedding.base-url=" + embeddingUrl,
+                "digest.embedding.api-key=demo_key",
+                "digest.embedding.model=" + REQUEST_MODEL
+        ).run(context -> {
+            var bean = context.getBean(OpenRouterEmbeddingClient.class);
+            assertFalse(bean.isAvailable());
+            assertTrue(authHeaders.isEmpty());
+        });
     }
 
     private OpenRouterEmbeddingClient client(String model) {

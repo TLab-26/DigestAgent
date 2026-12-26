@@ -35,7 +35,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "console.chat.enabled=false",
         "digest.embedding.poll-delay-ms=3600000",
         "digest.scheduler.poll-delay-ms=3600000",
-        "spring.ai.openai.api-key=test-key"
+        "spring.ai.openai.api-key=test-key",
+        "digest.embedding.api-key=test-key"
 })
 @AutoConfigureMockMvc
 @Testcontainers

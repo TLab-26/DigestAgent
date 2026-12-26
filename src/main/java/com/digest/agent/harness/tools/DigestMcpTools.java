@@ -131,7 +131,7 @@ public class DigestMcpTools {
         var unavailableServers = new ArrayList<McpServer>();
         for (McpServer server : servers) {
             try {
-                var result = client.callTool(URI.create(server.getUrl()), "list_updates", arguments);
+                var result = client.callTool(URI.create(server.getUrl()), server.getApiKey(), "list_updates", arguments);
                 if (Boolean.TRUE.equals(result.isError())) {
                     unavailableServers.add(server);
                     continue;
