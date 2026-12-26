@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1080" viewBox="0 0 1000 1080" role="img" aria-labelledby="title desc"><title id="title">Подготовка и раскрытие сводок: варианты использования</title><desc id="desc">Повторные фигурки обозначают одних и тех же акторов. Стрелка обозначает инициатора, линия обозначает участника.</desc><defs><marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10" fill="none" stroke="#273142" stroke-width="1.5"/></marker></defs><rect width="1000" height="1080" fill="white"/><g font-family="Arial, sans-serif" font-size="16" fill="#182332">
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1500" viewBox="0 0 1000 1500" role="img" aria-labelledby="title desc"><title id="title">Подготовка и раскрытие сводок: варианты использования</title><desc id="desc">Повторные фигурки обозначают одних и тех же акторов. Стрелка обозначает инициатора, линия обозначает участника.</desc><defs><marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10" fill="none" stroke="#273142" stroke-width="1.5"/></marker></defs><rect width="1000" height="1500" fill="white"/><g font-family="Arial, sans-serif" font-size="16" fill="#182332">
 <text x="40" y="35" font-size="22" font-weight="bold">Подготовка и раскрытие сводок</text>
 <text x="40" y="63" font-size="13" fill="#526174">Стрелка обозначает инициатора. Линия обозначает участника. Фигурки повторяют одну роль.</text>
 <path data-actor="Пользователь" data-use-case="UC-010" data-role="participant" d="M125,280.0L260,280.0" fill="none" stroke="#273142" stroke-width="1.5"/>
@@ -37,4 +37,16 @@
 <text x="450" y="975.0" text-anchor="middle">сводки</text>
 <text x="450" y="1033.0" text-anchor="middle" font-size="13" fill="#526174">Желательно</text></g>
 <path d="M35,1076H965" stroke="#e5e8ec"/>
+<path data-actor="Пользователь" data-use-case="UC-016" data-role="initiator" d="M125,1270.0L260,1270.0" fill="none" stroke="#273142" stroke-width="1.5" marker-end="url(#arrow)"/>
+<g stroke="#273142" fill="none" stroke-width="1.6"><circle cx="100" cy="1245.0" r="10"/><path d="M100,1255.0v30m-20,-20h40m-20,20l-17,21m17,-21l17,21"/></g><text x="100" y="1327.0" text-anchor="middle">Пользователь</text>
+<path data-actor="Агент" data-use-case="UC-016" data-role="participant" d="M825,1160.0L617,1242.0" fill="none" stroke="#273142" stroke-width="1.5"/>
+<g stroke="#273142" fill="none" stroke-width="1.6"><circle cx="850" cy="1135.0" r="10"/><path d="M850,1145.0v30m-20,-20h40m-20,20l-17,21m17,-21l17,21"/></g><text x="850" y="1217.0" text-anchor="middle">Агент</text>
+<path data-actor="Источник" data-use-case="UC-016" data-role="participant" d="M825,1270.0L640,1270.0" fill="none" stroke="#273142" stroke-width="1.5"/>
+<g stroke="#273142" fill="none" stroke-width="1.6"><circle cx="850" cy="1245.0" r="10"/><path d="M850,1255.0v30m-20,-20h40m-20,20l-17,21m17,-21l17,21"/></g><text x="850" y="1327.0" text-anchor="middle">Источник</text>
+<path data-actor="Система" data-use-case="UC-016" data-role="participant" d="M825,1380.0L617,1298.0" fill="none" stroke="#273142" stroke-width="1.5"/>
+<g stroke="#273142" fill="none" stroke-width="1.6"><circle cx="850" cy="1355.0" r="10"/><path d="M850,1365.0v30m-20,-20h40m-20,20l-17,21m17,-21l17,21"/></g><text x="850" y="1437.0" text-anchor="middle">Система</text>
+<g data-use-case="UC-016"><ellipse cx="450" cy="1270.0" rx="190" ry="59" fill="white" stroke="#273142" stroke-width="1.6"/><text x="450" y="1242.0" text-anchor="middle" font-size="13" fill="#526174">UC-016</text>
+<text x="450" y="1273.0" text-anchor="middle">Подготовить разовую сводку</text>
+<text x="450" y="1353.0" text-anchor="middle" font-size="13" fill="#526174">Предложение</text></g>
+<path d="M35,1446H965" stroke="#e5e8ec"/>
 </g></svg>
