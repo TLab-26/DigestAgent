@@ -189,6 +189,13 @@ public class ScheduleService {
         if (isActive != null) {
             reactivating = isActive && !schedule.isActive();
             schedule.setActive(isActive);
+            if (!isActive) {
+                schedule.setNextRunAt(null);
+            }
+            // Старые версии сохраняли отсрочку при паузе, и миграция V7 её не сбрасывает.
+            if (!isActive || reactivating) {
+                schedule.setLockedUntil(null);
+            }
         }
 
         if (cronChanged || reactivating) {
