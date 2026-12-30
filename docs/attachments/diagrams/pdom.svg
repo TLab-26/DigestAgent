@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1740" height="280" viewBox="0 80 1740 280"
+<svg xmlns="http://www.w3.org/2000/svg" width="1740" height="440" viewBox="0 80 1740 440"
      role="img" aria-labelledby="pdom-title pdom-description" xml:lang="ru">
   <title id="pdom-title">PDOM-диаграмма системы «Дайджест-агент»</title>
-  <desc id="pdom-description">Пять сущностей: Пользователь, Агент, Источник, Информационная сводка и Подписка.
-    Семь направленных связей; определения и кратности приведены в таблице «Описание ролей и зависимостей» в overview.md.</desc>
+  <desc id="pdom-description">Шесть сущностей: Пользователь, Агент, Диалог, Источник, Информационная сводка и Подписка.
+    Девять направленных связей. Определения и кратности приведены в таблице «Описание ролей и зависимостей» в overview.md.</desc>
   <defs>
     <marker id="arrow" markerWidth="12" markerHeight="10" refX="11" refY="5"
             orient="auto" markerUnits="userSpaceOnUse">
@@ -17,7 +17,7 @@
       .node text { font-size: 18px; text-anchor: middle; dominant-baseline: middle; }
     </style>
   </defs>
-  <rect x="0" y="80" width="1740" height="280" fill="white"/>
+  <rect x="0" y="80" width="1740" height="440" fill="white"/>
 
   <!-- В каждой связи явно записаны сущности, подпись и кратности у обоих концов.
        При изменениях синхронизировать с таблицей в ../overview.md. -->
@@ -50,11 +50,11 @@
     <text class="multiplicity" x="802" y="278" text-anchor="end">0..n</text>
   </g>
   <g class="edge" id="digest-subscription" data-source="Digest" data-target="Subscription"
-     data-source-multiplicity="0..n" data-target-multiplicity="1" data-label="Относится к">
+     data-source-multiplicity="0..n" data-target-multiplicity="0..1" data-label="Относится к">
     <path d="M981 241 H1114 V267 H1250"/>
     <text class="label" x="1120" y="245">Относится к</text>
     <text class="multiplicity" x="993" y="261">0..n</text>
-    <text class="multiplicity" x="1238" y="256" text-anchor="end">1</text>
+    <text class="multiplicity" x="1238" y="256" text-anchor="end">0..1</text>
   </g>
   <g class="edge" id="user-subscription" data-source="User" data-target="Subscription"
      data-source-multiplicity="1" data-target-multiplicity="0..n" data-label="Имеет">
@@ -69,6 +69,21 @@
     <text class="label" x="1482" y="234">Использует</text>
     <text class="multiplicity" x="1429" y="306">0..n</text>
     <text class="multiplicity" x="1537" y="188" text-anchor="end">1..n</text>
+  </g>
+
+  <g class="edge" id="user-dialog" data-source="User" data-target="Dialog"
+     data-source-multiplicity="1" data-target-multiplicity="0..n" data-label="Ведёт">
+    <path d="M103 248 V418 H730"/>
+    <text class="label" x="420" y="410">Ведёт</text>
+    <text class="multiplicity" x="113" y="265">1</text>
+    <text class="multiplicity" x="720" y="410" text-anchor="end">0..n</text>
+  </g>
+  <g class="edge" id="subscription-dialog" data-source="Subscription" data-target="Dialog"
+     data-source-multiplicity="0..n" data-target-multiplicity="0..1" data-label="Создана в">
+    <path d="M1333 324 V418 H896"/>
+    <text class="label" x="1110" y="410">Создана в</text>
+    <text class="multiplicity" x="1343" y="342">0..n</text>
+    <text class="multiplicity" x="908" y="410">0..1</text>
   </g>
 
   <g class="node" id="User" data-label="Пользователь">
@@ -87,6 +102,10 @@
   <g class="node" id="Subscription" data-label="Подписка">
     <rect x="1250" y="248" width="166" height="76"/>
     <text x="1333" y="286">Подписка</text>
+  </g>
+  <g class="node" id="Dialog" data-label="Диалог">
+    <rect x="730" y="380" width="166" height="76"/>
+    <text x="813" y="418">Диалог</text>
   </g>
   <g class="node" id="Source" data-label="Источник">
     <rect x="1550" y="113" width="166" height="76"/>
